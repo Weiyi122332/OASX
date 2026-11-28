@@ -15,6 +15,7 @@ env:
   FLUTTER_VERSION: "3.35.1"
   DART_VERSION: "3.9.0"
   PYTHON_VERSION: "3.12"
+  UPX_VERSION: "5.3.1"
 
 jobs:
   warm_flutter_cache:
@@ -190,19 +191,55 @@ jobs:
 
       - name: Install UPX
         shell: pwsh
-        run: choco install upx -y
+        run: |
+          $upxVersion = $env:UPX_VERSION
+          $upxUrl = "https://github.com/upx/upx/releases/download/v$upxVersion/upx-$upxVersion-win64.zip"
+          $upxZip = Join-Path $env:RUNNER_TEMP "upx-$upxVersion-win64.zip"
+          $upxRoot = Join-Path $env:RUNNER_TEMP "upx-$upxVersion"
+          if (Test-Path $upxRoot) {
+            Remove-Item $upxRoot -Recurse -Force
+          }
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            try {
+              Invoke-WebRequest -Uri $upxUrl -OutFile $upxZip -TimeoutSec 60
+              break
+            } catch {
+              if ($attempt -eq 3) {
+                throw
+              }
+              Write-Host "Download UPX failed (attempt $attempt): $($_.Exception.Message). Retrying..."
+              Start-Sleep -Seconds 5
+            }
+          }
+          Expand-Archive -Path $upxZip -DestinationPath $upxRoot -Force
+          $upxExe = Get-ChildItem -Path $upxRoot -Filter 'upx.exe' -Recurse | Select-Object -First 1
+          if ($null -eq $upxExe) {
+            throw "upx.exe not found in $upxZip"
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value $upxExe.DirectoryName
+          & $upxExe.FullName --version
+          if ($LASTEXITCODE -ne 0) {
+            throw "upx --version failed with exit code $LASTEXITCODE"
+          }
 
       - name: Compress Windows binaries
         shell: pwsh
         run: |
+          $upxCmd = Get-Command upx -ErrorAction Stop
+          Write-Host "Using UPX at $($upxCmd.Source)"
           $releasePath = Join-Path $env:GITHUB_WORKSPACE 'build/windows/x64/runner/Release'
           if (!(Test-Path $releasePath)) {
             $releasePath = Join-Path $env:GITHUB_WORKSPACE 'build/windows/runner/Release'
           }
           Push-Location $releasePath
           try {
-            Get-ChildItem -Filter *.exe | ForEach-Object { & upx --best --lzma $_.Name }
-            Get-ChildItem -Filter *.dll | ForEach-Object { & upx --best --lzma $_.Name }
+            $binaries = @(Get-ChildItem -File | Where-Object { $_.Extension -in '.exe', '.dll' } | Sort-Object Name)
+            foreach ($file in $binaries) {
+              & $upxCmd.Source --best --lzma $file.Name
+              if ($LASTEXITCODE -ne 0) {
+                throw "UPX failed on $($file.Name) with exit code $LASTEXITCODE"
+              }
+            }
           } finally {
             Pop-Location
           }
