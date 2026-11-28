@@ -20,6 +20,7 @@ class ArgsController extends GetxController {
 
   final Map<String, dynamic> _originalValues = {};
   final _selectedSettingsVariants = <(String, String, String), String>{}.obs;
+  final summaryVersion = 0.obs;
   String _loadedConfig = '';
   String _loadedTask = '';
   List<String> _scopeScripts = const [];
@@ -125,7 +126,27 @@ class ArgsController extends GetxController {
     if (ret && group == schedulerGroup) {
       await Get.find<WebSocketService>().send(config, 'get_schedule');
     }
+    if (ret && findArgument(group, argument)?.reloadArgs == true) {
+      await reloadCurrentGroups();
+    }
     return ret;
+  }
+
+  void notifyFieldValueChanged() {
+    summaryVersion.value++;
+  }
+
+  Future<void> reloadCurrentGroups() async {
+    if (_loadedConfig.isEmpty || _loadedTask.isEmpty) {
+      return;
+    }
+    await loadGroups(
+      config: _loadedConfig,
+      task: _loadedTask,
+      stagingMode: isDraftMode.value,
+      scopeScripts: _scopeScripts,
+      saveArgumentOverride: _saveArgumentOverride,
+    );
   }
 
   Future<bool> updateScriptTaskNextRun(
@@ -182,6 +203,7 @@ class ArgsController extends GetxController {
     }
     fieldErrors.refresh();
     _refreshDependentFields(group, argument);
+    notifyFieldValueChanged();
   }
 
   void discardDraftField(String group, String argument) {
@@ -265,6 +287,7 @@ class ArgsController extends GetxController {
     fieldErrors.clear();
     groups.refresh();
     groupsData.refresh();
+    notifyFieldValueChanged();
   }
 
   Future<bool> saveDraftChanges() async {
@@ -285,6 +308,7 @@ class ArgsController extends GetxController {
 
     isSavingDraft.value = true;
     var allSuccess = true;
+    var shouldReload = false;
     final targets = _saveArgumentOverride == null
         ? (_scopeScripts.isEmpty ? [_loadedConfig] : _scopeScripts)
         : [_loadedConfig];
@@ -312,12 +336,18 @@ class ArgsController extends GetxController {
         if (fieldSuccess) {
           _originalValues[key] = model.value;
           savedKeys.add(key);
+          if (model.reloadArgs) {
+            shouldReload = true;
+          }
         }
       }
       if (savedKeys.isNotEmpty) {
         dirtyFieldKeys.removeAll(savedKeys);
       }
       dirtyFieldKeys.refresh();
+      if (allSuccess && shouldReload) {
+        await reloadCurrentGroups();
+      }
       return allSuccess;
     } finally {
       isSavingDraft.value = false;
@@ -507,6 +537,8 @@ class ArgumentModel {
   /// 列表类型的参数最多能放几项（服务端给的，例如任务组最多 10 个任务）
   final int? maxItems;
   final bool hidden;
+  final bool secret;
+  final bool reloadArgs;
   final Map<String, dynamic> visibleWhen;
   final dynamic groupTitle;
   final dynamic uiLayout;
@@ -523,6 +555,8 @@ class ArgumentModel {
     required this.type,
     this.maxItems,
     this.hidden = false,
+    this.secret = false,
+    this.reloadArgs = false,
     this.visibleWhen = const {},
     this.groupTitle,
     this.uiLayout,
@@ -544,6 +578,8 @@ class ArgumentModel {
       type: type,
       maxItems: _asInt(json['maxItems']),
       hidden: json['ui_hidden'] == true,
+      secret: json['ui_secret'] == true,
+      reloadArgs: json['ui_reload_args'] == true,
       visibleWhen: json['ui_visible_when'] is Map<String, dynamic>
           ? json['ui_visible_when'] as Map<String, dynamic>
           : const {},

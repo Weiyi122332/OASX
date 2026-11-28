@@ -9,7 +9,15 @@ import 'package:oasx/modules/home/controllers/dashboard_controller.dart';
 import 'package:oasx/modules/home/models/config_model.dart';
 import 'package:oasx/modules/home/widgets/split_scroll_row.dart';
 import 'package:oasx/modules/home/widgets/task_parameter_panel.dart';
+import 'package:oasx/service/theme_service.dart';
 import 'package:oasx/translation/i18n_content.dart';
+
+bool isTaskCatalogSchedulable(String groupName, String taskName) {
+  if (groupName != I18n.script) {
+    return true;
+  }
+  return taskName != I18n.script && taskName != I18n.globalGame;
+}
 
 class TaskCatalogPanel extends StatefulWidget {
   const TaskCatalogPanel({
@@ -390,9 +398,36 @@ class _CatalogSectionTitle extends StatelessWidget {
           ),
         ),
         const SizedBox(width: 10),
-        Text(
-          '${section.tasks.length}',
-          style: Theme.of(context).textTheme.labelMedium,
+        Builder(
+          builder: (context) {
+            final colors = Theme.of(context).colorScheme;
+            final enabledCount = section.tasks
+                .where(
+                  (t) =>
+                      isTaskCatalogSchedulable(t.groupName, t.name) &&
+                      t.enabled,
+                )
+                .length;
+            final hasEnabled = enabledCount > 0;
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: hasEnabled
+                    ? colors.primaryContainer.withValues(alpha: 0.72)
+                    : colors.surfaceContainerHigh,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '$enabledCount / ${section.tasks.length}',
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: hasEnabled
+                      ? colors.onPrimaryContainer
+                      : colors.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            );
+          },
         ),
       ],
     );
@@ -440,8 +475,10 @@ class _CatalogTaskRow extends StatelessWidget {
     final dragColor = Theme.of(
       context,
     ).colorScheme.primaryContainer.withValues(alpha: 0.42);
-    final isScriptGroup = task.groupName == I18n.script;
-    final supportsEnable = !isScriptGroup || task.name == I18n.restart;
+    final supportsEnable = isTaskCatalogSchedulable(task.groupName, task.name);
+    final compact = Get.isRegistered<ThemeService>()
+        ? Get.find<ThemeService>().isCompact
+        : false;
     final payload = controller.buildTaskDragPayload(
       sourceConfig: sourceScriptName,
       taskName: task.name,
@@ -454,7 +491,7 @@ class _CatalogTaskRow extends StatelessWidget {
       style: Theme.of(context).textTheme.bodyLarge,
     );
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
+      padding: EdgeInsets.symmetric(vertical: compact ? 4 : 8),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         decoration: BoxDecoration(
@@ -536,7 +573,7 @@ class _EnableIcon extends StatelessWidget {
     final icon = enabled
         ? Icons.check_circle_rounded
         : Icons.radio_button_unchecked_rounded;
-    final color = enabled ? scheme.onSurface : scheme.onSurfaceVariant;
+    final color = enabled ? scheme.primary : scheme.onSurfaceVariant;
     return InkWell(
       borderRadius: BorderRadius.circular(999),
       onTap: () => onTap(!enabled),
@@ -694,8 +731,10 @@ class _TaskIconBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isScriptGroup = task.groupName == I18n.script;
-    final showQuickActions = !isScriptGroup || task.name == I18n.restart;
+    final showQuickActions = isTaskCatalogSchedulable(
+      task.groupName,
+      task.name,
+    );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [

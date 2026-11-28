@@ -10,6 +10,7 @@ final Map<String, String> _cn_menu = {
   I18n.taskList: '任务列表',
   I18n.script: '脚本',
   I18n.restart: '重启',
+  I18n.autoSwitchAccount: '自动切号上线',
   I18n.globalGame: '全局配置',
   I18n.soulZones: '御魂副本',
   I18n.orochi: '八岐大蛇',

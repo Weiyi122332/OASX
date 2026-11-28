@@ -458,4 +458,30 @@ class I18n {
       updateAllowUnknownApps = 'update_allow_unknown_apps',
       tip = 'Tip',
       copySuccess = 'Copy success';
+
+  // 自动切号与现代化外观设置
+  static const String autoSwitchAccount = 'AutoSwitchAccount',
+      appearanceMode = 'appearance_mode',
+      themeModeSystem = 'theme_mode_system',
+      themeModeLight = 'theme_mode_light',
+      themeModeDark = 'theme_mode_dark',
+      themePalette = 'theme_palette',
+      paletteJade = 'palette_jade',
+      paletteIndigo = 'palette_indigo',
+      paletteSakura = 'palette_sakura',
+      paletteAmber = 'palette_amber',
+      paletteViolet = 'palette_violet',
+      paletteGraphite = 'palette_graphite',
+      uiDensity = 'ui_density',
+      densityComfortable = 'density_comfortable',
+      densityCompact = 'density_compact',
+      argsPreviousItem = 'args_previous_item',
+      argsNextItem = 'args_next_item',
+      argsSlotUnconfigured = 'args_slot_unconfigured',
+      argsSlotDisabled = 'args_slot_disabled',
+      argsSlotEnabledSummary = 'args_slot_enabled_summary',
+      argsSlotConfiguredSummary = 'args_slot_configured_summary',
+      argsShowSecret = 'args_show_secret',
+      argsHideSecret = 'args_hide_secret',
+      argsSaveShortcutHint = 'args_save_shortcut_hint';
 }

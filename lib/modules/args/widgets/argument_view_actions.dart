@@ -75,6 +75,7 @@ extension _ArgumentViewActions on _ArgumentViewState {
       model.value = value;
     }
     _argsController._refreshDependentFields(widget.getGroupName(), model.title);
+    _argsController.notifyFieldValueChanged();
     widget.setArgument(
       widget.scriptName,
       widget.taskName,
@@ -83,7 +84,7 @@ extension _ArgumentViewActions on _ArgumentViewState {
       type,
       value,
     );
-    showSnakbar(value);
+    showSnakbar(model.secret ? '••••••' : value);
   }
 
   void showSnakbar(dynamic value) {

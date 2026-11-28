@@ -169,13 +169,37 @@ class ActiveConfigPanel extends StatelessWidget {
                       const SizedBox(width: 4),
                       if (constraints.maxWidth <
                           MediaQuery.textScalerOf(context).scale(260))
-                        IconButton.filledTonal(
+                        IconButton.filled(
                           tooltip: powerLabel,
+                          style: isRunning
+                              ? IconButton.styleFrom(
+                                  backgroundColor: Theme.of(
+                                    context,
+                                  ).colorScheme.errorContainer,
+                                  foregroundColor: Theme.of(
+                                    context,
+                                  ).colorScheme.onErrorContainer,
+                                )
+                              : null,
                           onPressed: onPower,
                           icon: Icon(powerIcon),
                         )
-                      else
+                      else if (isRunning)
                         FilledButton.tonalIcon(
+                          style: FilledButton.styleFrom(
+                            backgroundColor: Theme.of(
+                              context,
+                            ).colorScheme.errorContainer,
+                            foregroundColor: Theme.of(
+                              context,
+                            ).colorScheme.onErrorContainer,
+                          ),
+                          onPressed: onPower,
+                          icon: Icon(powerIcon, size: 18),
+                          label: Text(powerLabel),
+                        )
+                      else
+                        FilledButton.icon(
                           onPressed: onPower,
                           icon: Icon(powerIcon, size: 18),
                           label: Text(powerLabel),

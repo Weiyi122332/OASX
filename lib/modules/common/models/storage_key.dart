@@ -1,5 +1,8 @@
 enum StorageKey {
   dark,
+  themeMode,
+  themePalette,
+  uiDensity,
   language,
   username,
   password,

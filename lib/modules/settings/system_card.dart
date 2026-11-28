@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:styled_widget/styled_widget.dart';
 
 import 'package:oasx/config/global.dart';
+import 'package:oasx/config/theme.dart';
 import 'package:oasx/modules/settings/controllers/settings_controller.dart';
 import 'package:oasx/modules/settings/widgets/setting_card.dart';
 import 'package:oasx/modules/settings/widgets/setting_item.dart';
@@ -25,8 +26,16 @@ class SystemSettingsCard extends StatelessWidget {
       title: I18n.systemSetting.tr,
       items: [
         SettingItem(
-          left: Text(I18n.changeTheme.tr),
+          left: Text(I18n.appearanceMode.tr),
           right: const ThemeSwitcher(),
+        ),
+        SettingItem(
+          left: Text(I18n.themePalette.tr),
+          right: const PalettePicker(),
+        ),
+        SettingItem(
+          left: Text(I18n.uiDensity.tr),
+          right: const DensitySwitcher(),
         ),
         SettingItem(
           left: Text(I18n.changeLanguage.tr),
@@ -134,11 +143,157 @@ class ThemeSwitcher extends StatelessWidget {
   Widget build(BuildContext context) {
     final themeService = Get.find<ThemeService>();
     return Obx(() {
-      return IconButton(
-        onPressed: themeService.switchTheme,
-        icon: const Icon(Icons.light_mode),
-        selectedIcon: const Icon(Icons.dark_mode),
-        isSelected: themeService.isDarkMode,
+      return SegmentedButton<ThemeMode>(
+        showSelectedIcon: false,
+        segments: [
+          ButtonSegment<ThemeMode>(
+            value: ThemeMode.system,
+            icon: const Icon(Icons.brightness_auto_rounded, size: 16),
+            label: Text(I18n.themeModeSystem.tr),
+          ),
+          ButtonSegment<ThemeMode>(
+            value: ThemeMode.light,
+            icon: const Icon(Icons.light_mode_rounded, size: 16),
+            label: Text(I18n.themeModeLight.tr),
+          ),
+          ButtonSegment<ThemeMode>(
+            value: ThemeMode.dark,
+            icon: const Icon(Icons.dark_mode_rounded, size: 16),
+            label: Text(I18n.themeModeDark.tr),
+          ),
+        ],
+        selected: {themeService.themeMode},
+        onSelectionChanged: (selection) {
+          if (selection.isNotEmpty) {
+            themeService.setThemeMode(selection.first);
+          }
+        },
+      );
+    });
+  }
+}
+
+class PalettePicker extends StatelessWidget {
+  const PalettePicker({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final themeService = Get.find<ThemeService>();
+    return Obx(() {
+      final active = themeService.palette;
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final colors = Theme.of(context).colorScheme;
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          alignment: WrapAlignment.end,
+          children: [
+            for (final palette in WorkbenchPalette.values)
+              _PaletteChip(
+                palette: palette,
+                selected: palette == active,
+                swatchColor: isDark ? palette.darkPrimary : palette.lightPrimary,
+                borderColor: colors.outlineVariant,
+                onTap: () => themeService.setPalette(palette),
+              ),
+          ],
+        ),
+      );
+    });
+  }
+}
+
+class _PaletteChip extends StatelessWidget {
+  const _PaletteChip({
+    required this.palette,
+    required this.selected,
+    required this.swatchColor,
+    required this.borderColor,
+    required this.onTap,
+  });
+
+  final WorkbenchPalette palette;
+  final bool selected;
+  final Color swatchColor;
+  final Color borderColor;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    return Material(
+      color: selected
+          ? swatchColor.withValues(alpha: 0.14)
+          : colors.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(999),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(999),
+            border: Border.all(
+              color: selected ? swatchColor : borderColor,
+              width: selected ? 1.5 : 1,
+            ),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 12,
+                height: 12,
+                decoration: BoxDecoration(
+                  color: swatchColor,
+                  shape: BoxShape.circle,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Text(
+                palette.i18nKey.tr,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: selected ? colors.onSurface : colors.onSurfaceVariant,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class DensitySwitcher extends StatelessWidget {
+  const DensitySwitcher({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final themeService = Get.find<ThemeService>();
+    return Obx(() {
+      return SegmentedButton<WorkbenchDensity>(
+        showSelectedIcon: false,
+        segments: [
+          ButtonSegment<WorkbenchDensity>(
+            value: WorkbenchDensity.comfortable,
+            icon: const Icon(Icons.view_agenda_outlined, size: 16),
+            label: Text(I18n.densityComfortable.tr),
+          ),
+          ButtonSegment<WorkbenchDensity>(
+            value: WorkbenchDensity.compact,
+            icon: const Icon(Icons.view_headline_rounded, size: 16),
+            label: Text(I18n.densityCompact.tr),
+          ),
+        ],
+        selected: {themeService.density},
+        onSelectionChanged: (selection) {
+          if (selection.isNotEmpty) {
+            themeService.setDensity(selection.first);
+          }
+        },
       );
     });
   }

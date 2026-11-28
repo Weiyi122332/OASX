@@ -28,6 +28,7 @@ class _ArgumentViewState extends State<ArgumentView> {
   Timer? timer;
   late final TextEditingController _textController;
   late final FocusNode _focusNode;
+  bool _obscureSecret = true;
 
   ArgumentModel get model {
     final controller = Get.find<ArgsController>();
@@ -67,10 +68,37 @@ class _ArgumentViewState extends State<ArgumentView> {
         return const SizedBox.shrink();
       }
       _syncTextController();
+      final isDirty = _argsController.isFieldDirty(
+        widget.getGroupName(),
+        model.title,
+      );
+      final compact = Get.isRegistered<ThemeService>()
+          ? Get.find<ThemeService>().isCompact
+          : false;
+      final colors = Theme.of(context).colorScheme;
       final title = _title();
       final form = _buildFormSection();
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+      return AnimatedContainer(
+        duration: const Duration(milliseconds: 140),
+        margin: EdgeInsets.symmetric(
+          horizontal: 8,
+          vertical: compact ? 1 : 2,
+        ),
+        padding: EdgeInsets.fromLTRB(
+          isDirty ? 9 : 12,
+          compact ? 4 : 6,
+          12,
+          compact ? 6 : 10,
+        ),
+        decoration: BoxDecoration(
+          color: isDirty
+              ? colors.primaryContainer.withValues(alpha: 0.16)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(10),
+          border: isDirty
+              ? Border(left: BorderSide(color: colors.primary, width: 3))
+              : null,
+        ),
         child: LayoutBuilder(
           builder: (context, constraints) {
             if (constraints.maxWidth >=
@@ -124,7 +152,11 @@ class _ArgumentViewState extends State<ArgumentView> {
         value: model.value,
         onChanged: isLocked ? null : onCheckboxChanged,
       ).alignment(Alignment.centerLeft),
-      'string' => _buildTextField(errorText: errorText, enabled: !isLocked),
+      'string' => _buildTextField(
+        errorText: errorText,
+        enabled: !isLocked,
+        isSecret: model.secret,
+      ),
       'multi_line' => _buildTextField(
         errorText: errorText,
         maxLines: null,
@@ -203,6 +235,7 @@ class _ArgumentViewState extends State<ArgumentView> {
   Widget _buildTextField({
     required String? errorText,
     bool enabled = true,
+    bool isSecret = false,
     int? maxLines = 1,
     TextInputType? keyboardType,
     List<TextInputFormatter>? inputFormatters,
@@ -210,11 +243,15 @@ class _ArgumentViewState extends State<ArgumentView> {
   }) {
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
     final isSingleLine = maxLines == 1;
+    final obscure = isSecret && _obscureSecret;
     return TextFormField(
       controller: _textController,
       focusNode: _focusNode,
       enabled: enabled,
-      maxLines: maxLines,
+      obscureText: obscure,
+      enableSuggestions: !isSecret,
+      autocorrect: !isSecret,
+      maxLines: isSecret ? 1 : maxLines,
       keyboardType: keyboardType,
       inputFormatters: inputFormatters,
       scrollPadding: EdgeInsets.only(
@@ -226,7 +263,24 @@ class _ArgumentViewState extends State<ArgumentView> {
       textInputAction: isSingleLine
           ? TextInputAction.done
           : TextInputAction.newline,
-      decoration: InputDecoration(errorText: errorText),
+      decoration: InputDecoration(
+        errorText: errorText,
+        suffixIcon: isSecret
+            ? IconButton(
+                tooltip: obscure
+                    ? I18n.argsShowSecret.tr
+                    : I18n.argsHideSecret.tr,
+                icon: Icon(
+                  obscure
+                      ? Icons.visibility_outlined
+                      : Icons.visibility_off_outlined,
+                  size: 19,
+                ),
+                onPressed: () =>
+                    setState(() => _obscureSecret = !_obscureSecret),
+              )
+            : null,
+      ),
       onTapOutside: PlatformUtils.isWeb ? null : (_) => _focusNode.unfocus(),
       onEditingComplete: PlatformUtils.isWeb
           ? null

@@ -1,6 +1,7 @@
-import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/material.dart';
 import 'package:chinese_font_library/chinese_font_library.dart';
+import 'package:oasx/translation/i18n_content.dart';
 
 const List<String> _webChineseFontFallback = <String>[
   'PingFang SC',
@@ -13,7 +14,7 @@ const List<String> _webChineseFontFallback = <String>[
   'sans-serif',
 ];
 
-/// 用枚举太麻烦了
+/// 兼容旧枚举导出。
 enum ColorSeed {
   baseColor('M3 Baseline', Color(0xff6750a4)),
   indigo('Indigo', Colors.indigo),
@@ -42,30 +43,180 @@ const Map<String, Color> colorSeedMap = {
   'Pink': Colors.pink,
 };
 
-const workbenchSeed = Color(0xff176b59);
+/// 现代工作台精选色彩风格（浅/深双模式独立调校）。
+enum WorkbenchPalette {
+  jade(
+    id: 'jade',
+    i18nKey: I18n.paletteJade,
+    lightPrimary: Color(0xff0f766e),
+    darkPrimary: Color(0xff5eead4),
+    accent: Color(0xff14b8a6),
+    lightCanvas: Color(0xfff4f7f7),
+    darkCanvas: Color(0xff0d1115),
+    darkCard: Color(0xff151c22),
+  ),
+  indigo(
+    id: 'indigo',
+    i18nKey: I18n.paletteIndigo,
+    lightPrimary: Color(0xff3b5bdb),
+    darkPrimary: Color(0xff93b4ff),
+    accent: Color(0xff6366f1),
+    lightCanvas: Color(0xfff4f6fb),
+    darkCanvas: Color(0xff0d1017),
+    darkCard: Color(0xff151a24),
+  ),
+  sakura(
+    id: 'sakura',
+    i18nKey: I18n.paletteSakura,
+    lightPrimary: Color(0xffc2415a),
+    darkPrimary: Color(0xfff49ca6),
+    accent: Color(0xffe11d48),
+    lightCanvas: Color(0xfffaf5f6),
+    darkCanvas: Color(0xff140f12),
+    darkCard: Color(0xff1e161b),
+  ),
+  amber(
+    id: 'amber',
+    i18nKey: I18n.paletteAmber,
+    lightPrimary: Color(0xffb45309),
+    darkPrimary: Color(0xfffbbf64),
+    accent: Color(0xffd97706),
+    lightCanvas: Color(0xfffaf7f2),
+    darkCanvas: Color(0xff14110c),
+    darkCard: Color(0xff1e1912),
+  ),
+  violet(
+    id: 'violet',
+    i18nKey: I18n.paletteViolet,
+    lightPrimary: Color(0xff6d4aff),
+    darkPrimary: Color(0xffc4b5fd),
+    accent: Color(0xff8b5cf6),
+    lightCanvas: Color(0xfff6f5fb),
+    darkCanvas: Color(0xff100e18),
+    darkCard: Color(0xff191625),
+  ),
+  graphite(
+    id: 'graphite',
+    i18nKey: I18n.paletteGraphite,
+    lightPrimary: Color(0xff334155),
+    darkPrimary: Color(0xffcbd5e1),
+    accent: Color(0xff64748b),
+    lightCanvas: Color(0xfff5f6f8),
+    darkCanvas: Color(0xff0f1115),
+    darkCard: Color(0xff181b20),
+  );
 
-final lightTheme = _buildTheme(Brightness.light);
-final darkTheme = _buildTheme(Brightness.dark);
+  const WorkbenchPalette({
+    required this.id,
+    required this.i18nKey,
+    required this.lightPrimary,
+    required this.darkPrimary,
+    required this.accent,
+    required this.lightCanvas,
+    required this.darkCanvas,
+    required this.darkCard,
+  });
 
-ThemeData _buildTheme(Brightness brightness) {
-  final colors = ColorScheme.fromSeed(
-    seedColor: workbenchSeed,
+  final String id;
+  final String i18nKey;
+  final Color lightPrimary;
+  final Color darkPrimary;
+  final Color accent;
+  final Color lightCanvas;
+  final Color darkCanvas;
+  final Color darkCard;
+
+  static WorkbenchPalette fromId(String? value) {
+    for (final item in WorkbenchPalette.values) {
+      if (item.id == value) {
+        return item;
+      }
+    }
+    return WorkbenchPalette.jade;
+  }
+}
+
+/// 界面行密度：影响参数表单、任务目录与列表的垂直留白。
+enum WorkbenchDensity {
+  comfortable('comfortable'),
+  compact('compact');
+
+  const WorkbenchDensity(this.id);
+  final String id;
+
+  bool get isCompact => this == WorkbenchDensity.compact;
+
+  static WorkbenchDensity fromId(String? value) {
+    return value == WorkbenchDensity.compact.id
+        ? WorkbenchDensity.compact
+        : WorkbenchDensity.comfortable;
+  }
+}
+
+const workbenchSeed = Color(0xff0f766e);
+
+final lightTheme = buildWorkbenchTheme(brightness: Brightness.light);
+final darkTheme = buildWorkbenchTheme(brightness: Brightness.dark);
+
+ThemeData buildWorkbenchTheme({
+  required Brightness brightness,
+  WorkbenchPalette palette = WorkbenchPalette.jade,
+  WorkbenchDensity density = WorkbenchDensity.comfortable,
+}) {
+  final isLight = brightness == Brightness.light;
+  final compact = density.isCompact;
+  final baseColors = ColorScheme.fromSeed(
+    seedColor: palette.lightPrimary,
     brightness: brightness,
-    primary: brightness == Brightness.light
-        ? workbenchSeed
-        : const Color(0xff8cdbc1),
+    primary: isLight ? palette.lightPrimary : palette.darkPrimary,
+  );
+  final colors = isLight
+      ? baseColors.copyWith(
+          surface: const Color(0xffffffff),
+          surfaceContainerLowest: const Color(0xffffffff),
+          surfaceContainerLow: palette.lightCanvas,
+          surfaceContainer: Color.alphaBlend(
+            palette.lightPrimary.withValues(alpha: 0.03),
+            const Color(0xfff1f4f6),
+          ),
+          surfaceContainerHigh: Color.alphaBlend(
+            palette.lightPrimary.withValues(alpha: 0.05),
+            const Color(0xffeaedf1),
+          ),
+          outlineVariant: const Color(0xffdde3ea),
+        )
+      : baseColors.copyWith(
+          surface: palette.darkCard,
+          surfaceContainerLowest: palette.darkCanvas,
+          surfaceContainerLow: palette.darkCanvas,
+          surfaceContainer: Color.alphaBlend(
+            Colors.white.withValues(alpha: 0.03),
+            palette.darkCard,
+          ),
+          surfaceContainerHigh: Color.alphaBlend(
+            Colors.white.withValues(alpha: 0.06),
+            palette.darkCard,
+          ),
+          outlineVariant: const Color(0xff2a323e),
+        );
+
+  final softBorderColor = colors.outlineVariant.withValues(
+    alpha: isLight ? 0.85 : 0.78,
   );
   final fieldBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(12),
-    borderSide: BorderSide(color: colors.outlineVariant),
+    borderRadius: BorderRadius.circular(11),
+    borderSide: BorderSide(color: softBorderColor),
   );
   final menuShape = RoundedRectangleBorder(
     borderRadius: BorderRadius.circular(12),
-    side: BorderSide(color: colors.outlineVariant),
+    side: BorderSide(color: softBorderColor),
   );
   return ThemeData(
     useMaterial3: true,
     colorScheme: colors,
+    visualDensity: compact
+        ? const VisualDensity(horizontal: -1, vertical: -1.5)
+        : VisualDensity.standard,
     textTheme: _buildTextTheme(brightness),
     scaffoldBackgroundColor: colors.surfaceContainerLow,
     cardTheme: CardThemeData(
@@ -74,8 +225,13 @@ ThemeData _buildTheme(Brightness brightness) {
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(16),
-        side: BorderSide(color: colors.outlineVariant),
+        side: BorderSide(color: softBorderColor),
       ),
+    ),
+    dividerTheme: DividerThemeData(
+      color: colors.outlineVariant.withValues(alpha: isLight ? 0.65 : 0.6),
+      thickness: 1,
+      space: 1,
     ),
     appBarTheme: AppBarThemeData(
       elevation: 0,
@@ -83,52 +239,89 @@ ThemeData _buildTheme(Brightness brightness) {
       backgroundColor: colors.surface,
       foregroundColor: colors.onSurface,
     ),
+    filledButtonTheme: FilledButtonThemeData(
+      style: FilledButton.styleFrom(
+        elevation: 0,
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 14 : 16,
+          vertical: compact ? 10 : 12,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+      ),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: OutlinedButton.styleFrom(
+        side: BorderSide(color: softBorderColor),
+        padding: EdgeInsets.symmetric(
+          horizontal: compact ? 12 : 14,
+          vertical: compact ? 9 : 11,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: TextButton.styleFrom(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      ),
+    ),
     inputDecorationTheme: InputDecorationThemeData(
       filled: true,
       isDense: true,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-      prefixIconConstraints: const BoxConstraints(minWidth: 42, minHeight: 44),
-      suffixIconConstraints: const BoxConstraints(minWidth: 38, minHeight: 44),
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: 13,
+        vertical: compact ? 10 : 12,
+      ),
+      prefixIconConstraints: BoxConstraints(
+        minWidth: 40,
+        minHeight: compact ? 38 : 42,
+      ),
+      suffixIconConstraints: BoxConstraints(
+        minWidth: 38,
+        minHeight: compact ? 38 : 42,
+      ),
       errorMaxLines: 3,
-      fillColor: colors.surfaceContainerLow,
+      fillColor: isLight ? colors.surfaceContainerLow : colors.surfaceContainer,
       border: fieldBorder,
       enabledBorder: fieldBorder,
       disabledBorder: fieldBorder.copyWith(
         borderSide: BorderSide(
-          color: colors.outlineVariant.withValues(alpha: 0.55),
+          color: colors.outlineVariant.withValues(alpha: 0.45),
         ),
       ),
       errorBorder: fieldBorder.copyWith(
         borderSide: BorderSide(color: colors.error),
       ),
       focusedErrorBorder: fieldBorder.copyWith(
-        borderSide: BorderSide(color: colors.error, width: 2),
+        borderSide: BorderSide(color: colors.error, width: 1.8),
       ),
       focusedBorder: fieldBorder.copyWith(
-        borderSide: BorderSide(color: colors.primary, width: 2),
+        borderSide: BorderSide(color: colors.primary, width: 1.8),
       ),
     ),
     menuTheme: MenuThemeData(
       style: MenuStyle(
-        backgroundColor: WidgetStatePropertyAll(colors.surfaceContainerLow),
+        backgroundColor: WidgetStatePropertyAll(colors.surface),
         surfaceTintColor: const WidgetStatePropertyAll(Colors.transparent),
-        elevation: const WidgetStatePropertyAll(3),
+        elevation: const WidgetStatePropertyAll(4),
         padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
-        side: WidgetStatePropertyAll(BorderSide(color: colors.outlineVariant)),
+        side: WidgetStatePropertyAll(BorderSide(color: softBorderColor)),
         shape: WidgetStatePropertyAll(menuShape),
       ),
     ),
     menuButtonTheme: MenuButtonThemeData(
       style: MenuItemButton.styleFrom(
-        minimumSize: const Size(0, kMinInteractiveDimension),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+        minimumSize: Size(0, compact ? 40 : kMinInteractiveDimension),
+        padding: EdgeInsets.symmetric(
+          horizontal: 12,
+          vertical: compact ? 6 : 8,
+        ),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(9)),
       ),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: colors.surfaceContainerLow,
+      color: colors.surface,
       surfaceTintColor: Colors.transparent,
-      elevation: 3,
+      elevation: 4,
       shape: menuShape,
       position: PopupMenuPosition.under,
     ),
@@ -137,23 +330,53 @@ ThemeData _buildTheme(Brightness brightness) {
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(20),
-        side: BorderSide(color: colors.outlineVariant),
+        side: BorderSide(color: softBorderColor),
       ),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
         selectedBackgroundColor: colors.primaryContainer,
         selectedForegroundColor: colors.onPrimaryContainer,
-        side: BorderSide(color: colors.outlineVariant),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        side: BorderSide(color: softBorderColor),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(11)),
       ),
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: isLight ? const Color(0xff1e293b) : const Color(0xffe2e8f0),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      textStyle: TextStyle(
+        color: isLight ? Colors.white : const Color(0xff0f172a),
+        fontSize: 12,
+      ),
+    ),
+    scrollbarTheme: ScrollbarThemeData(
+      radius: const Radius.circular(999),
+      thickness: const WidgetStatePropertyAll(6),
+      thumbColor: WidgetStateProperty.resolveWith((states) {
+        final hovered = states.contains(WidgetState.hovered);
+        return colors.onSurfaceVariant.withValues(alpha: hovered ? 0.45 : 0.25);
+      }),
     ),
     navigationRailTheme: NavigationRailThemeData(
       backgroundColor: colors.surface,
       indicatorColor: colors.primaryContainer,
+      selectedIconTheme: IconThemeData(color: colors.onPrimaryContainer),
+      unselectedIconTheme: IconThemeData(color: colors.onSurfaceVariant),
+      selectedLabelTextStyle: TextStyle(
+        color: colors.primary,
+        fontWeight: FontWeight.w600,
+        fontSize: 12,
+      ),
+      unselectedLabelTextStyle: TextStyle(
+        color: colors.onSurfaceVariant,
+        fontWeight: FontWeight.w500,
+        fontSize: 12,
+      ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      height: 68,
+      height: compact ? 62 : 68,
       backgroundColor: colors.surface,
       indicatorColor: colors.primaryContainer,
     ),
@@ -162,15 +385,15 @@ ThemeData _buildTheme(Brightness brightness) {
 
 TextTheme _buildTextTheme(Brightness brightness) {
   const baseTheme = TextTheme(
-    bodyLarge: TextStyle(),
-    bodyMedium: TextStyle(),
-    bodySmall: TextStyle(),
-    labelLarge: TextStyle(),
-    labelMedium: TextStyle(),
+    bodyLarge: TextStyle(height: 1.35),
+    bodyMedium: TextStyle(height: 1.35),
+    bodySmall: TextStyle(height: 1.35),
+    labelLarge: TextStyle(fontWeight: FontWeight.w600),
+    labelMedium: TextStyle(fontWeight: FontWeight.w500),
     labelSmall: TextStyle(),
-    titleLarge: TextStyle(),
+    titleLarge: TextStyle(fontWeight: FontWeight.w700, letterSpacing: -0.2),
     titleMedium: TextStyle(fontWeight: FontWeight.w600),
-    titleSmall: TextStyle(),
+    titleSmall: TextStyle(fontWeight: FontWeight.w600),
   );
   if (kIsWeb) {
     return _applyFontFallback(baseTheme, _webChineseFontFallback);

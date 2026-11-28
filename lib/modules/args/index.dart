@@ -17,6 +17,7 @@ import 'package:oasx/api/api_client.dart';
 import 'package:oasx/config/constants.dart';
 import 'package:oasx/modules/common/models/config_drag_payload.dart';
 import 'package:oasx/modules/common/widgets/drag_copy_feedback.dart';
+import 'package:oasx/service/theme_service.dart';
 import 'package:oasx/service/websocket_service.dart';
 import 'package:oasx/utils/platform_utils.dart';
 import 'package:styled_widget/styled_widget.dart';
@@ -141,6 +142,7 @@ class Args extends StatelessWidget {
                           controller: controller,
                           section: (selectedScript, selectedTask, panel.id),
                           variants: panel.variants,
+                          summaryFields: panel.summaryFields,
                           buildFields: (variant) => Column(
                             children: _panelFields(
                               context,
@@ -159,15 +161,40 @@ class Args extends StatelessWidget {
         if (!stagingMode) {
           return content;
         }
-        return Column(
-          children: [
-            Expanded(child: content),
-            ArgsDraftBar(
-              scriptName: selectedScript,
-              taskName: selectedTask,
-              onCancel: onCancel,
-            ),
-          ],
+        Future<void> triggerSave() async {
+          if (controller.isSavingDraft.value ||
+              controller.dirtyFieldKeys.isEmpty) {
+            return;
+          }
+          final ret = await controller.saveDraftChanges();
+          if (ret) {
+            final localizedTaskName = selectedTask.tr;
+            final contextText = selectedScript.isEmpty
+                ? localizedTaskName
+                : '$selectedScript / $localizedTaskName';
+            Get.snackbar(I18n.settingSaved.tr, contextText);
+            return;
+          }
+          Get.snackbar(I18n.error.tr, I18n.argsValidationFailed.tr);
+        }
+
+        return CallbackShortcuts(
+          bindings: <ShortcutActivator, VoidCallback>{
+            const SingleActivator(LogicalKeyboardKey.keyS, control: true):
+                () => unawaited(triggerSave()),
+            const SingleActivator(LogicalKeyboardKey.keyS, meta: true):
+                () => unawaited(triggerSave()),
+          },
+          child: Column(
+            children: [
+              Expanded(child: content),
+              ArgsDraftBar(
+                scriptName: selectedScript,
+                taskName: selectedTask,
+                onCancel: onCancel,
+              ),
+            ],
+          ),
         );
       },
     );
@@ -275,22 +302,63 @@ class ArgsDraftBar extends StatelessWidget {
       final dirtyCount = controller.dirtyFieldKeys.length;
       final scopeCount = controller.scopeScriptCount.value;
       final pendingCount = dirtyCount * scopeCount;
-      return DecoratedBox(
+      final colors = Theme.of(context).colorScheme;
+      final hasPending = dirtyCount > 0;
+      return AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
         decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHigh,
+          color: hasPending
+              ? colors.surfaceContainerHigh
+              : colors.surfaceContainerLow,
           border: Border(
             top: BorderSide(
-              color: Theme.of(context).colorScheme.outlineVariant,
+              color: hasPending
+                  ? colors.primary.withValues(alpha: 0.35)
+                  : colors.outlineVariant.withValues(alpha: 0.7),
             ),
           ),
         ),
         child: Row(
           children: [
             Expanded(
-              child: Text(
-                '${I18n.argsDraftDirty.tr}: $pendingCount',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              child: Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: hasPending
+                          ? colors.primaryContainer
+                          : colors.surfaceContainerHighest,
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      '${I18n.argsDraftDirty.tr}: $pendingCount',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                        color: hasPending
+                            ? colors.onPrimaryContainer
+                            : colors.onSurfaceVariant,
+                      ),
+                    ),
+                  ),
+                  if (hasPending && PlatformUtils.isDesktop) ...[
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        I18n.argsSaveShortcutHint.tr,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
               ),
             ),
             TextButton(
@@ -322,11 +390,11 @@ class ArgsDraftBar extends StatelessWidget {
                       height: 14,
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
-                  : const Icon(Icons.save_rounded),
+                  : const Icon(Icons.save_rounded, size: 18),
               label: Text(I18n.argsSaveChanges.tr),
             ),
           ],
-        ).paddingAll(12),
+        ).paddingSymmetric(horizontal: 14, vertical: 10),
       );
     });
   }
