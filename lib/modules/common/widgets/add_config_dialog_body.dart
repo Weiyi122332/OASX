@@ -6,6 +6,7 @@ import 'package:oasx/api/config_transfer_models.dart';
 import 'package:oasx/modules/common/widgets/config_json_drop_area.dart';
 import 'package:oasx/service/script_service.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
 class AddConfigDialogBody extends StatefulWidget {
   const AddConfigDialogBody({
@@ -42,9 +43,11 @@ class _AddConfigDialogBodyState extends State<AddConfigDialogBody> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(I18n.configAdd.tr),
-      content: _dialogContent(context),
+    return OasDialog(
+      title: I18n.configAdd.tr,
+      icon: Icons.add_box_outlined,
+      width: 390,
+      content: _formContent(),
       actions: [
         TextButton(
           onPressed: _isSubmitting ? null : () => Navigator.of(context).pop(),
@@ -55,20 +58,6 @@ class _AddConfigDialogBodyState extends State<AddConfigDialogBody> {
           child: _confirmContent(),
         ),
       ],
-    );
-  }
-
-  Widget _dialogContent(BuildContext context) {
-    return ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: (MediaQuery.sizeOf(context).height * 0.55)
-            .clamp(300.0, 520.0)
-            .toDouble(),
-      ),
-      child: SizedBox(
-        width: 320,
-        child: SingleChildScrollView(child: _formContent()),
-      ),
     );
   }
 

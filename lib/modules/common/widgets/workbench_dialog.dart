@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
-import 'package:get/get.dart';
-import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
 /// A scrollable detail or confirmation dialog with a bounded content width.
 class WorkbenchDialog extends StatelessWidget {
@@ -8,27 +7,29 @@ class WorkbenchDialog extends StatelessWidget {
     super.key,
     required this.title,
     required this.content,
-    this.width = 360,
+    this.width = 380,
     this.actions,
+    this.icon,
+    this.subtitle,
+    this.iconColor,
   });
 
   final String title;
   final Widget content;
   final double width;
   final List<Widget>? actions;
+  final IconData? icon;
+  final String? subtitle;
+  final Color? iconColor;
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    scrollable: true,
-    title: Text(title),
-    content: SizedBox(width: width, child: content),
-    actions:
-        actions ??
-        [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: Text(I18n.close.tr),
-          ),
-        ],
+  Widget build(BuildContext context) => OasDialog(
+    title: title,
+    subtitle: subtitle,
+    icon: icon,
+    iconColor: iconColor,
+    width: width,
+    content: content,
+    actions: actions,
   );
 }

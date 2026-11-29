@@ -9,6 +9,7 @@ import 'package:oasx/modules/home/models/config_model.dart';
 import 'package:oasx/modules/home/widgets/config_collection_tile.dart';
 import 'package:oasx/modules/home/widgets/config_state_indicator.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
 class ConfigCollectionPanel extends StatefulWidget {
   static const _visibleStateFilters = [
@@ -77,10 +78,9 @@ class _ConfigCollectionPanelState extends State<ConfigCollectionPanel> {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(12),
-        child: Obx(() {
+    return OasCard(
+      padding: const EdgeInsets.all(12),
+      child: Obx(() {
           final activeDragPayload = widget.controller.activeDragPayload.value;
           if (activeDragPayload == null) {
             _stopAutoScroll();
@@ -185,7 +185,6 @@ class _ConfigCollectionPanelState extends State<ConfigCollectionPanel> {
             ],
           );
         }),
-      ),
     );
   }
 

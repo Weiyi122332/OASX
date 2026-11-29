@@ -8,6 +8,7 @@ import 'package:oasx/modules/home/updater_view.dart';
 import 'package:oasx/modules/settings/controllers/settings_controller.dart';
 import 'package:oasx/service/script_service.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
 class AutoScriptButton extends StatelessWidget {
   const AutoScriptButton({super.key});
@@ -44,8 +45,11 @@ void killServer() {
   Get.dialog(
     Obx(() {
       final killing = isKilling.value;
-      return AlertDialog(
-        title: Text(I18n.areYouSureKill.tr),
+      return OasDialog(
+        title: I18n.areYouSureKill.tr,
+        icon: Icons.power_settings_new_rounded,
+        width: 380,
+        content: const SizedBox.shrink(),
         actions: [
           TextButton(
             onPressed: killing

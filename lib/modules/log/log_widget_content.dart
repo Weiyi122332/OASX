@@ -14,8 +14,12 @@ class LogContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    final tokens = context.oasTokens;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return OasCard(
       margin: const EdgeInsets.fromLTRB(0, 0, 0, 10),
+      backgroundColor: tokens.canvasBackground,
+      padding: const EdgeInsets.all(10),
       child: NotificationListener<UserScrollNotification>(
         onNotification: (notification) {
           onUserScroll();
@@ -29,20 +33,20 @@ class LogContent extends StatelessWidget {
               padding: const EdgeInsets.symmetric(vertical: 1),
               child: EasyRichText(
                 controller.logs[index],
-                patternList: _buildPatterns(),
+                patternList: _buildPatterns(isDark: isDark),
                 selectable: true,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 defaultStyle: _selectStyle(context),
               ),
             ),
-          ).paddingAll(10),
+          ),
         ),
       ),
     ).constrained(width: double.infinity, height: double.infinity);
   }
 
-  List<EasyRichTextPattern> _buildPatterns() {
+  List<EasyRichTextPattern> _buildPatterns({required bool isDark}) {
     return [
       const EasyRichTextPattern(
         targetString: 'INFO',
@@ -55,11 +59,11 @@ class LogContent extends StatelessWidget {
           text: '      ',
         ),
       ),
-      const EasyRichTextPattern(
+      EasyRichTextPattern(
         targetString: 'WARNING',
         style: TextStyle(
-          color: Colors.yellow,
-          fontFeatures: [FontFeature.tabularFigures()],
+          color: isDark ? const Color(0xfffbbf24) : const Color(0xffd97706),
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
       ),
       const EasyRichTextPattern(

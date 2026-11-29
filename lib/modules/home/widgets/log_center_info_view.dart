@@ -47,7 +47,15 @@ class LogCenterInfoView extends StatelessWidget {
             ),
           if (controller.olderLoading.value)
             const LinearProgressIndicator(minHeight: 2),
-          Expanded(child: _buildList(context, controller.wrapLines.value)),
+          Expanded(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: context.oasTokens.terminalBackground,
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: _buildList(context, controller.wrapLines.value),
+            ),
+          ),
         ],
       );
     });
@@ -121,8 +129,9 @@ class LogCenterInfoView extends StatelessWidget {
 
   double _resolveContentWidth(BuildContext context, double viewportWidth) {
     final fontSize = Theme.of(context).textTheme.bodyMedium?.fontSize ?? 14;
+    final scale = MediaQuery.textScalerOf(context).scale(1.0);
     final longest = controller.maxLineWidthScore;
-    final estimatedWidth = longest * fontSize * 0.64 + 48;
+    final estimatedWidth = longest * fontSize * scale * 0.64 + 48;
     return estimatedWidth < viewportWidth ? viewportWidth : estimatedWidth;
   }
 

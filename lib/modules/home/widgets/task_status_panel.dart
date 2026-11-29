@@ -4,8 +4,9 @@ import 'package:oasx/modules/home/controllers/dashboard_controller.dart';
 import 'package:oasx/modules/home/models/config_model.dart';
 import 'package:oasx/modules/home/widgets/task_status_row.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
-/// Renders the overview task list for the active config workbench.
+/// 总览页任务队列分组卡片（运行中 / 队列中 / 等待中）。
 class TaskStatusPanel extends StatefulWidget {
   const TaskStatusPanel({
     super.key,
@@ -30,11 +31,14 @@ class TaskStatusPanel extends StatefulWidget {
   State<TaskStatusPanel> createState() => _TaskStatusPanelState();
 }
 
+enum _QueueFilterMode { all, pending, waiting }
+
 class _TaskStatusPanelState extends State<TaskStatusPanel> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final Set<String> _hiddenTaskIds = <String>{};
   String _searchQuery = '';
+  _QueueFilterMode _filterMode = _QueueFilterMode.all;
 
   @override
   void didUpdateWidget(covariant TaskStatusPanel oldWidget) {
@@ -55,6 +59,7 @@ class _TaskStatusPanelState extends State<TaskStatusPanel> {
 
   @override
   Widget build(BuildContext context) {
+    const gap = 8.0;
     return Obx(() {
       final dragPayload = widget.controller.activeDragPayload.value;
       final quickScheduleLocked = widget.controller.isBulkQuickScheduling;
@@ -63,42 +68,60 @@ class _TaskStatusPanelState extends State<TaskStatusPanel> {
       final visibleTasks = rawTasks
           .where((task) => !_hiddenTaskIds.contains(task.rowId))
           .where(_matchesTaskQuery)
+          .where(_matchesFilterMode)
           .toList();
+
+      final runningTasks = visibleTasks
+          .where((t) => t.type == TaskStatusType.running)
+          .toList();
+      final pendingTasks = visibleTasks
+          .where((t) => t.type == TaskStatusType.pending)
+          .toList();
+      final waitingTasks = visibleTasks
+          .where((t) => t.type == TaskStatusType.waiting)
+          .toList();
+      final showRunningCard = runningTasks.isNotEmpty;
+
       return Column(
         children: [
-          _buildSearchField(),
-          const SizedBox(height: 12),
+          _buildFilterHeader(),
+          const SizedBox(height: gap),
           Expanded(
-            child: visibleTasks.isEmpty
-                ? Center(child: Text(_emptyMessage))
-                : ListView.separated(
+            child: visibleTasks.isEmpty && _searchQuery.isNotEmpty
+                ? Center(
+                    child: OasCard(
+                      enableGlass: true,
+                      child: Text(I18n.taskNotFound.tr),
+                    ),
+                  )
+                : ListView(
                     key: const PageStorageKey<String>('home-task-status-list'),
                     controller: _scrollController,
                     padding: EdgeInsets.zero,
-                    itemCount: visibleTasks.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final task = visibleTasks[index];
-                      return TaskStatusRow(
-                        key: ValueKey(task.rowId),
-                        controller: widget.controller,
-                        sourceScriptName: widget.scriptModel.name,
-                        task: task,
-                        canQuickSchedule: widget.canQuickScheduleTask(
-                          task.name,
+                    children: [
+                      if (showRunningCard) ...[
+                        _RunningTaskCard(
+                          tasks: runningTasks,
+                          emptyText: I18n.homeNoTask.tr,
+                          buildRow: (task) => _buildRow(
+                            task,
+                            quickScheduleLocked: quickScheduleLocked,
+                            dragPayload: dragPayload,
+                          ),
                         ),
-                        quickScheduleLocked: quickScheduleLocked,
-                        onSetNextRun: widget.onSetNextRun,
-                        onQuickRun: widget.onQuickRun,
-                        onQuickWait: widget.onQuickWait,
-                        onEditTask: widget.onEditTask,
-                        onDisableTask: _disableTask,
-                        onDismissed: _markTaskHidden,
-                        dragEnabled: widget.controller.canUseDesktopDragCopy,
-                        swipeEnabled: !_isSwipeDisabled(task),
-                        activeDragPayload: dragPayload,
-                      );
-                    },
+                        const SizedBox(height: gap),
+                      ],
+                      _UnifiedQueueCard(
+                        pendingTasks: pendingTasks,
+                        waitingTasks: waitingTasks,
+                        emptyText: I18n.homeNoTask.tr,
+                        buildRow: (task) => _buildRow(
+                          task,
+                          quickScheduleLocked: quickScheduleLocked,
+                          dragPayload: dragPayload,
+                        ),
+                      ),
+                    ],
                   ),
           ),
         ],
@@ -106,27 +129,103 @@ class _TaskStatusPanelState extends State<TaskStatusPanel> {
     });
   }
 
-  /// Builds the local overview search field above the task list.
-  Widget _buildSearchField() {
-    return TextField(
-      controller: _searchController,
-      decoration: InputDecoration(
-        isDense: true,
-        prefixIcon: const Icon(Icons.search_rounded),
-        hintText: I18n.taskSearchHint.tr,
-      ),
-      onChanged: (value) => setState(() {
-        _searchQuery = value.trim().toLowerCase();
-      }),
+  bool _matchesFilterMode(TaskStatusViewData task) {
+    return switch (_filterMode) {
+      _QueueFilterMode.all => true,
+      _QueueFilterMode.pending => task.type == TaskStatusType.pending,
+      _QueueFilterMode.waiting => task.type == TaskStatusType.waiting,
+    };
+  }
+
+  Widget _buildRow(
+    TaskStatusViewData task, {
+    required bool quickScheduleLocked,
+    required dynamic dragPayload,
+  }) {
+    return TaskStatusRow(
+      key: ValueKey(task.rowId),
+      controller: widget.controller,
+      sourceScriptName: widget.scriptModel.name,
+      task: task,
+      canQuickSchedule: widget.canQuickScheduleTask(task.name),
+      quickScheduleLocked: quickScheduleLocked,
+      onSetNextRun: widget.onSetNextRun,
+      onQuickRun: widget.onQuickRun,
+      onQuickWait: widget.onQuickWait,
+      onEditTask: widget.onEditTask,
+      onDisableTask: _disableTask,
+      onDismissed: _markTaskHidden,
+      dragEnabled: widget.controller.canUseDesktopDragCopy,
+      swipeEnabled: !_isSwipeDisabled(task),
+      activeDragPayload: dragPayload,
     );
   }
 
-  /// Returns the placeholder message for the current filtered view.
-  String get _emptyMessage {
-    return _searchQuery.isEmpty ? I18n.homeNoTask.tr : I18n.taskNotFound.tr;
+  Widget _buildFilterHeader() {
+    final tokens = context.oasTokens;
+    return OasCard(
+      enableGlass: true,
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: TextField(
+              controller: _searchController,
+              style: Theme.of(context).textTheme.bodySmall,
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  horizontal: 8,
+                  vertical: 7,
+                ),
+                fillColor: tokens.cardInnerBackground,
+                prefixIcon: const Icon(Icons.search_rounded, size: 16),
+                prefixIconConstraints: const BoxConstraints(
+                  minWidth: 30,
+                  minHeight: 30,
+                ),
+                hintText: I18n.taskSearchHint.tr,
+                suffixIcon: _searchQuery.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: I18n.clear.tr,
+                        onPressed: () {
+                          _searchController.clear();
+                          setState(() => _searchQuery = '');
+                        },
+                        icon: const Icon(Icons.close_rounded, size: 15),
+                      ),
+              ),
+              onChanged: (value) => setState(() {
+                _searchQuery = value.trim().toLowerCase();
+              }),
+            ),
+          ),
+          const SizedBox(width: 6),
+          _QueueFilterChip(
+            label: I18n.homeQueueFilterAll.tr,
+            selected: _filterMode == _QueueFilterMode.all,
+            onTap: () => setState(() => _filterMode = _QueueFilterMode.all),
+          ),
+          const SizedBox(width: 2),
+          _QueueFilterChip(
+            label: I18n.homeQueueFilterPending.tr,
+            selected: _filterMode == _QueueFilterMode.pending,
+            onTap: () =>
+                setState(() => _filterMode = _QueueFilterMode.pending),
+          ),
+          const SizedBox(width: 2),
+          _QueueFilterChip(
+            label: I18n.homeQueueFilterWaiting.tr,
+            selected: _filterMode == _QueueFilterMode.waiting,
+            onTap: () =>
+                setState(() => _filterMode = _QueueFilterMode.waiting),
+          ),
+        ],
+      ),
+    );
   }
 
-  /// Collects the current overview task snapshot from the active script model.
   List<TaskStatusViewData> _collectTasks(ScriptModel model) {
     final tasks = <TaskStatusViewData>[];
     final runningName = model.runningTask.value.taskName.value.trim();
@@ -172,7 +271,6 @@ class _TaskStatusPanelState extends State<TaskStatusPanel> {
     return tasks;
   }
 
-  /// Returns whether one overview task matches the local search query.
   bool _matchesTaskQuery(TaskStatusViewData task) {
     if (_searchQuery.isEmpty) {
       return true;
@@ -182,7 +280,6 @@ class _TaskStatusPanelState extends State<TaskStatusPanel> {
     return localized.contains(_searchQuery) || original.contains(_searchQuery);
   }
 
-  /// Requests disabling one overview task across the current linker scope.
   Future<bool> _disableTask(String taskName) {
     return widget.controller.toggleTaskEnabled(
       scriptName: widget.scriptModel.name,
@@ -191,20 +288,17 @@ class _TaskStatusPanelState extends State<TaskStatusPanel> {
     );
   }
 
-  /// Returns whether the overview row must reject left-swipe interaction.
   bool _isSwipeDisabled(TaskStatusViewData task) {
     return widget.scriptModel.state.value == ScriptState.running &&
         task.type == TaskStatusType.running;
   }
 
-  /// Records one task that already finished its left-slide removal animation.
   void _markTaskHidden(String rowId) {
     setState(() {
       _hiddenTaskIds.add(rowId);
     });
   }
 
-  /// Clears local search and hidden-row state when the active config changes.
   void _clearSearchState() {
     _hiddenTaskIds.clear();
     _searchController.clear();
@@ -220,7 +314,6 @@ class _TaskStatusPanelState extends State<TaskStatusPanel> {
     });
   }
 
-  /// Releases optimistic hidden rows once the backend snapshot no longer emits them.
   void _pruneHiddenTaskIds(List<TaskStatusViewData> tasks) {
     final activeIds = tasks.map((task) => task.rowId).toSet();
     final staleIds = _hiddenTaskIds
@@ -237,5 +330,246 @@ class _TaskStatusPanelState extends State<TaskStatusPanel> {
         _hiddenTaskIds.removeAll(staleIds);
       });
     });
+  }
+}
+
+class _QueueFilterChip extends StatelessWidget {
+  const _QueueFilterChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final tokens = context.oasTokens;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(7),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 120),
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+        decoration: BoxDecoration(
+          color: selected ? tokens.softAccent : Colors.transparent,
+          borderRadius: BorderRadius.circular(7),
+        ),
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.labelSmall?.copyWith(
+            color: selected ? colors.primary : colors.onSurfaceVariant,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _RunningTaskCard extends StatelessWidget {
+  const _RunningTaskCard({
+    required this.tasks,
+    required this.emptyText,
+    required this.buildRow,
+  });
+
+  final List<TaskStatusViewData> tasks;
+  final String emptyText;
+  final Widget Function(TaskStatusViewData task) buildRow;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final tokens = context.oasTokens;
+    return OasCard(
+      enableGlass: true,
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                '${I18n.homeRunningTask.tr} (${tasks.length})',
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Spacer(),
+              if (tasks.isNotEmpty)
+                Text(
+                  I18n.trayRunningConfigs.tr,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: tokens.runningColor,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          if (tasks.isEmpty)
+            Text(
+              emptyText,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            )
+          else
+            for (final task in tasks) buildRow(task),
+        ],
+      ),
+    );
+  }
+}
+
+class _UnifiedQueueCard extends StatelessWidget {
+  const _UnifiedQueueCard({
+    required this.pendingTasks,
+    required this.waitingTasks,
+    required this.emptyText,
+    required this.buildRow,
+  });
+
+  final List<TaskStatusViewData> pendingTasks;
+  final List<TaskStatusViewData> waitingTasks;
+  final String emptyText;
+  final Widget Function(TaskStatusViewData task) buildRow;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final tokens = context.oasTokens;
+    final hasAny = pendingTasks.isNotEmpty || waitingTasks.isNotEmpty;
+    final showSectionHeaders =
+        pendingTasks.isNotEmpty && waitingTasks.isNotEmpty;
+    final summaryParts = <String>[
+      if (pendingTasks.isNotEmpty) '${I18n.pending.tr} ${pendingTasks.length}',
+      if (waitingTasks.isNotEmpty) '${I18n.waiting.tr} ${waitingTasks.length}',
+    ];
+
+    return OasCard(
+      enableGlass: true,
+      padding: const EdgeInsets.all(10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Text(
+                I18n.homeTasksTab.tr,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: colors.onSurfaceVariant,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const Spacer(),
+              Text(
+                summaryParts.isEmpty ? '0' : summaryParts.join(' · '),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: colors.onSurfaceVariant,
+                ),
+              ),
+            ],
+          ),
+          if (!hasAny) ...[
+            const SizedBox(height: 12),
+            Text(
+              emptyText,
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: colors.onSurfaceVariant,
+              ),
+            ),
+          ],
+          if (pendingTasks.isNotEmpty) ...[
+            SizedBox(height: showSectionHeaders ? 8 : 6),
+            if (showSectionHeaders) ...[
+              _QueueSubsectionLabel(
+                label: I18n.homePendingTask.tr,
+                count: pendingTasks.length,
+                color: tokens.warningColor,
+              ),
+              const SizedBox(height: 4),
+            ],
+            for (final (index, task) in pendingTasks.indexed) ...[
+              if (index > 0) const SizedBox(height: 5),
+              buildRow(task),
+            ],
+          ],
+          if (waitingTasks.isNotEmpty) ...[
+            SizedBox(height: showSectionHeaders ? 10 : 6),
+            if (showSectionHeaders) ...[
+              _QueueSubsectionLabel(
+                label: I18n.homeWaitingTask.tr,
+                count: waitingTasks.length,
+                color: colors.primary,
+              ),
+              const SizedBox(height: 4),
+            ],
+            for (final (index, task) in waitingTasks.indexed) ...[
+              if (index > 0) const SizedBox(height: 5),
+              buildRow(task),
+            ],
+          ],
+          const SizedBox(height: 8),
+          Divider(height: 1, color: tokens.subtleBorderColor),
+          const SizedBox(height: 6),
+          Text(
+            I18n.homeQueueDragHint.tr,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: theme.textTheme.labelSmall?.copyWith(
+              fontSize: 10.5,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QueueSubsectionLabel extends StatelessWidget {
+  const _QueueSubsectionLabel({
+    required this.label,
+    required this.count,
+    required this.color,
+  });
+
+  final String label;
+  final int count;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            label,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+        Text(
+          '$count',
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: color,
+            fontWeight: FontWeight.w700,
+          ),
+        ),
+      ],
+    );
   }
 }

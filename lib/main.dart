@@ -47,10 +47,21 @@ class OASXApp extends StatelessWidget {
         return Obx(
           () => GetMaterialApp(
             debugShowCheckedModeBanner: false,
-            builder: (context, child) => IllustrationBackdrop(
-              service: Get.find<IllustrationService>(),
-              child: DevicePreview.appBuilder(context, child),
-            ),
+            builder: (context, child) {
+              return Obx(() {
+                final fontScale = themeService.fontScale;
+                final media = MediaQuery.of(context);
+                return MediaQuery(
+                  data: media.copyWith(
+                    textScaler: TextScaler.linear(fontScale),
+                  ),
+                  child: IllustrationBackdrop(
+                    service: Get.find<IllustrationService>(),
+                    child: DevicePreview.appBuilder(context, child),
+                  ),
+                );
+              });
+            },
             scrollBehavior: GlobalBehavior(),
             translations: Messages(),
             locale: localeService.currentLocale,

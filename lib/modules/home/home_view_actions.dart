@@ -10,16 +10,13 @@ extension _HomeViewActions on _HomeViewState {
           scriptService.scriptOrderList.isEmpty) {
         return _buildConnectionFailedView();
       }
-      return Padding(
-        padding: const EdgeInsets.all(12),
-        child: ConfigWorkbench(
-          controller: controller,
-          scriptService: scriptService,
-          loadingAddScript: _isAddingScript,
-          refreshingScripts: _isRefreshingScripts,
-          onAddScriptTap: _onAddScriptCardTap,
-          onRefreshScriptsTap: _onRefreshScriptsTap,
-        ),
+      return ConfigWorkbench(
+        controller: controller,
+        scriptService: scriptService,
+        loadingAddScript: _isAddingScript,
+        refreshingScripts: _isRefreshingScripts,
+        onAddScriptTap: _onAddScriptCardTap,
+        onRefreshScriptsTap: _onRefreshScriptsTap,
       );
     });
   }
@@ -27,32 +24,32 @@ extension _HomeViewActions on _HomeViewState {
   Widget _buildConnectionFailedView() {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
+    final tokens = context.oasTokens;
     return Center(
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 440),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: colors.primaryContainer,
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Icon(
-                        Icons.cloud_off_outlined,
-                        color: colors.onPrimaryContainer,
-                        size: 28,
-                      ),
+          child: OasCard(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: tokens.softAccent,
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Icon(
+                      Icons.cloud_off_outlined,
+                      color: colors.primary,
+                      size: 28,
                     ),
                   ),
+                ),
                   const SizedBox(height: 20),
                   Text(
                     I18n.homeDisconnected.tr,
@@ -89,7 +86,6 @@ extension _HomeViewActions on _HomeViewState {
                   ),
                 ],
               ),
-            ),
           ),
         ),
       ),

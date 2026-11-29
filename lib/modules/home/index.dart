@@ -11,6 +11,7 @@ import 'package:oasx/service/script_service.dart';
 import 'package:oasx/translation/i18n_content.dart';
 import 'package:oasx/utils/check_version.dart';
 import 'package:oasx/utils/platform_utils.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
 part 'home_view_actions.dart';
 
@@ -29,6 +30,7 @@ class _HomeViewState extends State<HomeView> {
   final controller = Get.find<HomeDashboardController>();
   bool _isAddingScript = false;
   bool _isRefreshingScripts = false;
+  Timer? _updateCheckTimer;
 
   void _openSettings() {
     final open = widget.onOpenSettings;
@@ -61,8 +63,10 @@ class _HomeViewState extends State<HomeView> {
   void initState() {
     super.initState();
     if (!PlatformUtils.isWeb) {
-      Future.delayed(const Duration(milliseconds: 300), () {
-        checkUpdate();
+      _updateCheckTimer = Timer(const Duration(milliseconds: 300), () {
+        if (mounted) {
+          checkUpdate();
+        }
       });
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -71,24 +75,35 @@ class _HomeViewState extends State<HomeView> {
   }
 
   @override
+  void dispose() {
+    _updateCheckTimer?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final body = SafeArea(
-      child: Stack(
-        children: [
-          _buildDashboardBody(),
-          Obx(() {
-            final message = controller.startupLoadingMessage.value;
-            if (message.isEmpty) {
-              return const SizedBox.shrink();
-            }
-            return Positioned.fill(
-              child: _StartupLoadingOverlay(
-                message: message,
-                autoDeploying: controller.isStartupAutoDeploying.value,
-              ),
-            );
-          }),
-        ],
+      child: Padding(
+        padding: widget.standalone
+            ? const EdgeInsets.all(10)
+            : EdgeInsets.zero,
+        child: Stack(
+          children: [
+            _buildDashboardBody(),
+            Obx(() {
+              final message = controller.startupLoadingMessage.value;
+              if (message.isEmpty) {
+                return const SizedBox.shrink();
+              }
+              return Positioned.fill(
+                child: _StartupLoadingOverlay(
+                  message: message,
+                  autoDeploying: controller.isStartupAutoDeploying.value,
+                ),
+              );
+            }),
+          ],
+        ),
       ),
     );
 
@@ -130,26 +145,24 @@ class _StartupLoadingOverlay extends StatelessWidget {
       child: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Card(
-            child: Padding(
-              padding: const EdgeInsets.all(28),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const SizedBox.square(
-                    dimension: 32,
-                    child: CircularProgressIndicator(strokeWidth: 3),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    message.tr,
-                    textAlign: TextAlign.center,
-                    style: Theme.of(context).textTheme.titleMedium,
-                  ),
-                  if (autoDeploying) const _AutoDeployStatusView(),
-                ],
-              ),
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: OasCard(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const SizedBox.square(
+                  dimension: 32,
+                  child: CircularProgressIndicator(strokeWidth: 3),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  message.tr,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
+                if (autoDeploying) const _AutoDeployStatusView(),
+              ],
             ),
           ),
         ),

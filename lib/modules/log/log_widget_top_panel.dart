@@ -22,8 +22,9 @@ class TopLogPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
+    return OasCard(
       margin: const EdgeInsets.fromLTRB(0, 0, 0, 10),
+      padding: EdgeInsets.zero,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [

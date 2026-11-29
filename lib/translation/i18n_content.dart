@@ -204,6 +204,8 @@ class I18n {
       homeStatsTasks = 'home_stats_tasks',
       homeStatsRunCount = 'home_stats_run_count';
   static const String homeStatsTotalDuration = 'home_stats_total_duration',
+      homeStatsTaskTotalDuration = 'home_stats_task_total_duration',
+      homeStatsOnlineDuration = 'home_stats_online_duration',
       homeStatsBattleCount = 'home_stats_battle_count',
       homeStatsBattleTotalDuration = 'home_stats_battle_total_duration',
       homeStatsBattleAvgDuration = 'home_stats_battle_avg_duration';
@@ -483,5 +485,24 @@ class I18n {
       argsSlotConfiguredSummary = 'args_slot_configured_summary',
       argsShowSecret = 'args_show_secret',
       argsHideSecret = 'args_hide_secret',
-      argsSaveShortcutHint = 'args_save_shortcut_hint';
+      argsSaveShortcutHint = 'args_save_shortcut_hint',
+      paletteLavender = 'palette_lavender',
+      homeCollapseOverview = 'home_collapse_overview',
+      homeExpandOverview = 'home_expand_overview',
+      homeQueueFilterAll = 'home_queue_filter_all',
+      homeQueueFilterPending = 'home_queue_filter_pending',
+      homeQueueFilterWaiting = 'home_queue_filter_waiting',
+      homeQueueDragHint = 'home_queue_drag_hint',
+      argsSectionTocTitle = 'args_section_toc_title',
+      argsShortcutsTip = 'args_shortcuts_tip',
+      homeSelectErrorPrompt = 'home_select_error_prompt',
+      homeErrorJumpTask = 'home_error_jump_task',
+      homeResourceSnapshotTitle = 'home_resource_snapshot_title',
+      homeOpenFullResources = 'home_open_full_resources',
+      uiFontScale = 'ui_font_scale',
+      uiFontScaleReset = 'ui_font_scale_reset',
+      uiFontScaleSmall = 'ui_font_scale_small',
+      uiFontScaleDefault = 'ui_font_scale_default',
+      uiFontScaleLarge = 'ui_font_scale_large',
+      uiFontScaleXLarge = 'ui_font_scale_xlarge';
 }

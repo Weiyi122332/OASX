@@ -60,25 +60,6 @@ class _TaskMeta extends StatelessWidget {
   }
 }
 
-class _TaskTypeIcon extends StatelessWidget {
-  const _TaskTypeIcon({required this.type});
-
-  final TaskStatusType type;
-
-  @override
-  Widget build(BuildContext context) {
-    final icon = switch (type) {
-      TaskStatusType.running =>
-        const Icon(Icons.bolt_rounded, color: Colors.green),
-      TaskStatusType.pending =>
-        const Icon(Icons.layers_rounded, color: Colors.orange),
-      TaskStatusType.waiting =>
-        const Icon(Icons.schedule_rounded, color: Colors.blueGrey),
-    };
-    return SizedBox(width: 28, height: 28, child: Center(child: icon));
-  }
-}
-
 class _TaskActionBar extends StatelessWidget {
   const _TaskActionBar({
     required this.onQuickRun,
@@ -98,15 +79,17 @@ class _TaskActionBar extends StatelessWidget {
         _TaskActionIcon(
           icon: Icons.flash_on_rounded,
           tooltip: I18n.homeQuickRun.tr,
+          color: context.oasTokens.warningColor,
           onPressed: onQuickRun,
         ),
+        const SizedBox(width: 4),
         _TaskActionIcon(
-          icon: Icons.schedule_rounded,
+          icon: Icons.pause_rounded,
           tooltip: I18n.homeQuickWait.tr,
           onPressed: onQuickWait,
         ),
-        _TaskActionIcon(
-          icon: Icons.tune_rounded,
+        const SizedBox(width: 4),
+        _TaskSettingPill(
           tooltip: I18n.homeOpenTaskParams.tr,
           onPressed: onEditTask,
         ),
@@ -120,21 +103,72 @@ class _TaskActionIcon extends StatelessWidget {
     required this.icon,
     required this.tooltip,
     required this.onPressed,
+    this.color,
   });
 
   final IconData icon;
   final String tooltip;
   final VoidCallback? onPressed;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: tooltip,
-      padding: EdgeInsets.zero,
-      visualDensity: VisualDensity.compact,
-      constraints: const BoxConstraints.tightFor(width: 40, height: 40),
-      onPressed: onPressed,
-      icon: Icon(icon),
+    final tokens = context.oasTokens;
+    final fg = onPressed == null
+        ? Theme.of(context).disabledColor
+        : (color ?? Theme.of(context).colorScheme.onSurfaceVariant);
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          width: 24,
+          height: 24,
+          decoration: BoxDecoration(
+            color: tokens.cardBackground,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: tokens.subtleBorderColor),
+          ),
+          child: Icon(icon, size: 14, color: fg),
+        ),
+      ),
+    );
+  }
+}
+
+class _TaskSettingPill extends StatelessWidget {
+  const _TaskSettingPill({required this.tooltip, required this.onPressed});
+
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.oasTokens;
+    return Tooltip(
+      message: tooltip,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(6),
+        child: Container(
+          height: 24,
+          padding: const EdgeInsets.symmetric(horizontal: 7),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: tokens.cardBackground,
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(color: tokens.subtleBorderColor),
+          ),
+          child: Text(
+            I18n.setting.tr,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

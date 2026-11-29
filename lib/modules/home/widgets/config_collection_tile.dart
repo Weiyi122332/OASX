@@ -5,6 +5,7 @@ import 'package:oasx/modules/home/models/config_model.dart';
 import 'package:oasx/modules/home/widgets/config_collection_script_label.dart';
 import 'package:oasx/modules/home/widgets/config_collection_task_preview.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
 class ConfigCollectionTile extends StatelessWidget {
   const ConfigCollectionTile({
@@ -30,7 +31,6 @@ class ConfigCollectionTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     return LayoutBuilder(
       builder: (context, constraints) {
         return Obx(() {
@@ -45,7 +45,7 @@ class ConfigCollectionTile extends StatelessWidget {
               (showLinkCheckbox ? 64 : 0);
           final isCompact = constraints.maxWidth < compactThreshold;
           final rowColor = isActive
-              ? theme.colorScheme.primaryContainer.withValues(alpha: 0.55)
+              ? context.oasTokens.softAccent
               : Colors.transparent;
           final accentColor = _accentColor(
             context,
@@ -123,11 +123,12 @@ class ConfigCollectionTile extends StatelessWidget {
 
   Color _accentColor(BuildContext context, HomeScriptStateFilter value) {
     final scheme = Theme.of(context).colorScheme;
+    final tokens = context.oasTokens;
     return switch (value) {
-      HomeScriptStateFilter.running => Colors.green.shade600,
+      HomeScriptStateFilter.running => tokens.runningColor,
       HomeScriptStateFilter.stopped => scheme.outline,
-      HomeScriptStateFilter.abnormal => Colors.orange.shade700,
-      HomeScriptStateFilter.offline => Colors.orange.shade700,
+      HomeScriptStateFilter.abnormal => tokens.warningColor,
+      HomeScriptStateFilter.offline => tokens.infoColor,
       HomeScriptStateFilter.all => scheme.outline,
     };
   }

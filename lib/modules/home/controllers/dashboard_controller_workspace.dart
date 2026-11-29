@@ -104,11 +104,18 @@ extension HomeDashboardWorkspaceX on HomeDashboardController {
   }
 
   bool get isStatsVisibleInCurrentLayout {
-    if (workbenchLayoutMode.value == HomeWorkbenchLayoutMode.threePane) {
-      return displayedWorkbenchSidebarTabFor(workbenchLayoutMode.value) ==
-          HomeWorkbenchTab.stats;
+    if (activeWorkbenchTab.value == HomeWorkbenchTab.stats) {
+      return true;
     }
-    return activeWorkbenchTab.value == HomeWorkbenchTab.stats;
+    if (workbenchLayoutMode.value == HomeWorkbenchLayoutMode.threePane) {
+      if (displayedWorkbenchSidebarTabFor(workbenchLayoutMode.value) ==
+          HomeWorkbenchTab.stats) {
+        return true;
+      }
+      return activeWorkbenchTab.value == HomeWorkbenchTab.status &&
+          !isSinglePaneScriptListPage;
+    }
+    return false;
   }
 
   List<ScriptModel> get orderedScripts {

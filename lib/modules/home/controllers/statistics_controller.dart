@@ -130,7 +130,7 @@ class HomeStatisticsController extends GetxController {
     final sortField = historySortField.value;
     final descending = historySortDescending.value;
     final cacheKey =
-        '${currentStatistics.dateKey}|${currentStatistics.totalRuntimeSeconds}|${metric.name}|${sortField.name}|$descending';
+        '${currentStatistics.dateKey}|${currentStatistics.totalRuntimeSeconds}|${currentStatistics.totalTaskDurationSeconds}|${metric.name}|${sortField.name}|$descending';
     if (_taskEntriesCacheKey == cacheKey) {
       return _taskEntriesCache;
     }

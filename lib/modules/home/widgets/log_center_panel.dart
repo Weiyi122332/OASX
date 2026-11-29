@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:oasx/api/api_client.dart';
+import 'package:oasx/modules/home/widgets/overview_insight_strip.dart';
 import 'package:oasx/modules/log/log_browser_models.dart';
 import 'package:oasx/modules/log/models/error_report.dart';
 import 'package:oasx/modules/log/script_log_browser_controller.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
 part 'log_center_copy_dialog.dart';
 part 'log_center_error_view.dart';
@@ -19,10 +21,28 @@ part 'log_center_panel_scroll.dart';
 /// Script log center backed by the `/logs` browser API.
 class LogCenterPanel extends StatefulWidget {
   /// Creates one script log center.
-  const LogCenterPanel({super.key, required this.scriptName});
+  const LogCenterPanel({
+    super.key,
+    required this.scriptName,
+    this.splitCards = false,
+    this.showInsightStrip = false,
+    this.onOpenStats,
+    this.onOpenResources,
+    this.onOpenTaskParams,
+  });
 
   /// Active script name.
   final String scriptName;
+
+  /// Whether toolbar, overview strip and log body render as separate floating cards.
+  final bool splitCards;
+
+  /// Whether the compact today stats + resource snapshot strip is shown above info logs.
+  final bool showInsightStrip;
+
+  final VoidCallback? onOpenStats;
+  final VoidCallback? onOpenResources;
+  final Future<void> Function(String taskName)? onOpenTaskParams;
 
   @override
   State<LogCenterPanel> createState() => _LogCenterPanelState();
@@ -43,6 +63,7 @@ class _LogCenterPanelState extends State<LogCenterPanel> {
   bool _suppressScrollHandling = false;
   int _bottomScrollToken = 0;
   int _scrollSuppressionToken = 0;
+  bool _insightCollapsed = false;
 
   @override
   void initState() {
@@ -86,38 +107,99 @@ class _LogCenterPanelState extends State<LogCenterPanel> {
   @override
   Widget build(BuildContext context) {
     if (widget.scriptName.trim().isEmpty) {
-      return Center(child: Text(I18n.homeNoScriptSelected.tr));
+      final placeholder = Center(child: Text(I18n.homeNoScriptSelected.tr));
+      return widget.splitCards
+          ? OasCard(enableGlass: true, child: placeholder)
+          : placeholder;
     }
     final controller = _controller;
     if (controller == null) {
-      return Center(child: Text(I18n.homeNoLog.tr));
+      final placeholder = Center(child: Text(I18n.homeNoLog.tr));
+      return widget.splitCards
+          ? OasCard(enableGlass: true, child: placeholder)
+          : placeholder;
     }
+
+    final toolbar = LogCenterToolbar(
+      controller: controller,
+      onToggleLineWrap: () => _handleLogCenterLineWrapToggle(this),
+      showOverviewToggle: widget.showInsightStrip,
+      overviewCollapsed: _insightCollapsed,
+      onToggleOverview: widget.showInsightStrip
+          ? () => setState(() => _insightCollapsed = !_insightCollapsed)
+          : null,
+      onOpenStats: widget.onOpenStats,
+    );
+
+    final bodyContent = Obx(() {
+      final isInfo = controller.activeTab.value == ScriptLogBrowserTab.info;
+      final logContent = isInfo
+          ? LogCenterInfoView(
+              controller: controller,
+              scrollController: _scrollController!,
+              horizontalScrollController: _horizontalScrollController!,
+              onScrollNotification: _handleScrollNotification,
+            )
+          : LogCenterErrorView(
+              controller: controller,
+              listScrollController: _errorListScrollController!,
+              detailScrollController: _errorDetailScrollController!,
+              detailHorizontalScrollController:
+                  _errorDetailHorizontalScrollController!,
+              onOpenTaskParams: widget.onOpenTaskParams,
+            );
+
+      if (!widget.splitCards) {
+        return logContent;
+      }
+
+      final showStrip = widget.showInsightStrip && isInfo && !_insightCollapsed;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (showStrip) ...[
+            OverviewInsightStrip(
+              scriptName: widget.scriptName,
+              onOpenStats: widget.onOpenStats,
+              onOpenResources: widget.onOpenResources,
+            ),
+            const SizedBox(height: 8),
+          ],
+          Expanded(
+            child: OasCard(
+              enableGlass: true,
+              padding: const EdgeInsets.all(8),
+              backgroundColor: isInfo
+                  ? context.oasTokens.terminalBackground
+                  : null,
+              child: logContent,
+            ),
+          ),
+        ],
+      );
+    });
+
+    if (widget.splitCards) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OasCard(
+            enableGlass: true,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            child: toolbar,
+          ),
+          const SizedBox(height: 8),
+          Expanded(child: bodyContent),
+        ],
+      );
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        LogCenterToolbar(
-          controller: controller,
-          onToggleLineWrap: () => _handleLogCenterLineWrapToggle(this),
-        ),
-        const Divider(height: 20),
-        Expanded(
-          child: Obx(
-            () => controller.activeTab.value == ScriptLogBrowserTab.info
-                ? LogCenterInfoView(
-                    controller: controller,
-                    scrollController: _scrollController!,
-                    horizontalScrollController: _horizontalScrollController!,
-                    onScrollNotification: _handleScrollNotification,
-                  )
-                : LogCenterErrorView(
-                    controller: controller,
-                    listScrollController: _errorListScrollController!,
-                    detailScrollController: _errorDetailScrollController!,
-                    detailHorizontalScrollController:
-                        _errorDetailHorizontalScrollController!,
-                  ),
-          ),
-        ),
+        toolbar,
+        const Divider(height: 16),
+        Expanded(child: bodyContent),
       ],
     );
   }

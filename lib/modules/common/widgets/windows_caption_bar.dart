@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:window_manager/window_manager.dart';
 
 import 'package:oasx/modules/common/widgets/title.dart';
+import 'package:oasx/ui/oas_design_tokens.dart';
 
 class WindowsCaptionBar extends StatefulWidget implements PreferredSizeWidget {
   const WindowsCaptionBar({
@@ -20,7 +21,7 @@ class WindowsCaptionBar extends StatefulWidget implements PreferredSizeWidget {
   final List<Widget> trailingActions;
 
   @override
-  Size get preferredSize => const Size.fromHeight(50);
+  Size get preferredSize => const Size.fromHeight(42);
 
   @override
   State<WindowsCaptionBar> createState() => _WindowsCaptionBarState();
@@ -74,13 +75,19 @@ class _WindowsCaptionBarState extends State<WindowsCaptionBar>
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
+    final tokens = context.oasTokens;
+    final transparentBg =
+        Theme.of(context).scaffoldBackgroundColor == Colors.transparent;
+    return Container(
       height: widget.preferredSize.height,
+      decoration: BoxDecoration(
+        color: transparentBg ? Colors.transparent : tokens.canvasBackground,
+      ),
       child: Row(
         children: [
           Expanded(
             child: Padding(
-              padding: const EdgeInsets.only(left: 16),
+              padding: const EdgeInsets.only(left: 12),
               child: Row(
                 children: [
                   if (widget.onMenuPressed != null)
@@ -98,14 +105,17 @@ class _WindowsCaptionBarState extends State<WindowsCaptionBar>
                     ),
                   ),
                   ...widget.trailingActions,
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
                 ],
               ),
             ),
           ),
-          _WindowCaptionButtons(
-            brightness: widget.brightness,
-            isMaximized: _isMaximized,
+          SizedBox(
+            height: widget.preferredSize.height,
+            child: _WindowCaptionButtons(
+              brightness: widget.brightness,
+              isMaximized: _isMaximized,
+            ),
           ),
         ],
       ),

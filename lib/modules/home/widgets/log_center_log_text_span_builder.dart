@@ -3,9 +3,15 @@ part of 'log_center_panel.dart';
 /// Builds highlighted spans for one log line without selectable text overhead.
 class _LogTextSpanBuilder {
   /// Creates one span builder.
-  const _LogTextSpanBuilder(this.source, this.baseStyle, this.colors);
+  const _LogTextSpanBuilder(
+    this.source,
+    this.baseStyle,
+    this.colors,
+    this.tokens,
+  );
 
   final ColorScheme colors;
+  final OasDesignTokens tokens;
 
   /// Raw log text.
   final String source;
@@ -42,26 +48,31 @@ class _LogTextSpanBuilder {
   TextSpan? _matchToken(String value, int index) {
     final timestampLength = _timestampLength(value, index);
     if (timestampLength > 0) {
+      final tsColor = colors.brightness == Brightness.dark
+          ? const Color(0xff67e8f9)
+          : const Color(0xff0f766e);
       return TextSpan(
         text: value.substring(index, index + timestampLength),
-        style: baseStyle.copyWith(color: colors.onSurfaceVariant),
+        style: baseStyle.copyWith(color: tsColor),
       );
     }
     for (final token in _tokens) {
       if (_matchesToken(value, index, token)) {
-        final color = switch (token) {
-          'CRITICAL' || 'ERROR' || 'False' => colors.error,
-          'WARNING' =>
-            colors.brightness == Brightness.dark
-                ? Colors.amber.shade200
-                : Colors.brown.shade700,
-          'True' => colors.primary,
-          'None' => colors.secondary,
-          _ => colors.tertiary,
+        final (color, bold) = switch (token) {
+          'CRITICAL' || 'ERROR' => (tokens.errorColor, true),
+          'False' => (tokens.errorColor, false),
+          'WARNING' => (tokens.warningColor, true),
+          'INFO' => (tokens.infoColor, true),
+          'True' => (tokens.runningColor, false),
+          'None' => (colors.secondary, false),
+          _ => (colors.tertiary, false),
         };
         return TextSpan(
           text: token,
-          style: baseStyle.copyWith(color: color),
+          style: baseStyle.copyWith(
+            color: color,
+            fontWeight: bold ? FontWeight.w700 : null,
+          ),
         );
       }
     }
@@ -71,11 +82,15 @@ class _LogTextSpanBuilder {
   /// Returns the matched timestamp length at the current index.
   int _timestampLength(String value, int index) {
     const fullLength = 23;
+    const shortDateLength = 18;
     const timeLength = 12;
-    if (_matchesTimestamp(value, index, fullLength, hasDate: true)) {
+    if (_matchesTimestamp(value, index, fullLength, dateWidth: 4)) {
       return fullLength;
     }
-    if (_matchesTimestamp(value, index, timeLength, hasDate: false)) {
+    if (_matchesTimestamp(value, index, shortDateLength, dateWidth: 2)) {
+      return shortDateLength;
+    }
+    if (_matchesTimestamp(value, index, timeLength, dateWidth: 0)) {
       return timeLength;
     }
     return 0;
@@ -86,13 +101,20 @@ class _LogTextSpanBuilder {
     String value,
     int index,
     int length, {
-    required bool hasDate,
+    required int dateWidth,
   }) {
     if (index + length > value.length) {
       return false;
     }
-    if (!hasDate) {
+    if (dateWidth == 0) {
       return _isTime(value, index);
+    }
+    if (dateWidth == 2) {
+      return _isDigitRange(value, index, 2) &&
+          value[index + 2] == '-' &&
+          _isDigitRange(value, index + 3, 2) &&
+          value[index + 5] == ' ' &&
+          _isTime(value, index + 6);
     }
     return _isDigitRange(value, index, 4) &&
         value[index + 4] == '-' &&

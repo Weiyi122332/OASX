@@ -11,6 +11,7 @@ class HomeWorkbenchBody extends StatefulWidget {
     required this.collectionBuilder,
     required this.detailsBuilder,
     required this.sidebar,
+    this.showSidebar = true,
   });
 
   /// Home dashboard controller providing persisted split state.
@@ -27,6 +28,9 @@ class HomeWorkbenchBody extends StatefulWidget {
 
   /// Right sidebar widget reused in three-pane mode.
   final Widget sidebar;
+
+  /// Whether the third desktop sidebar pane should be shown when space allows.
+  final bool showSidebar;
 
   @override
   State<HomeWorkbenchBody> createState() => _HomeWorkbenchBodyState();
@@ -84,6 +88,7 @@ class _HomeWorkbenchBodyState extends State<HomeWorkbenchBody> {
             maxWidth: constraints.maxWidth,
             collectionWidth: persistedCollectionWidth,
             splitRatio: persistedSplitRatio,
+            forceTwoPane: !widget.showSidebar,
           );
           final layout = _resolveLayout(
             maxWidth: constraints.maxWidth,
@@ -94,7 +99,9 @@ class _HomeWorkbenchBodyState extends State<HomeWorkbenchBody> {
           final layoutMode = layout.mode;
           widget.controller.setWorkbenchLayoutMode(layoutMode);
           final collection = widget.collectionBuilder(layoutMode);
-          final canExpandRightSidebar = _forceTwoPane &&
+          final canExpandRightSidebar =
+              widget.showSidebar &&
+              _forceTwoPane &&
               unrestrictedLayout.mode == HomeWorkbenchLayoutMode.threePane;
           final details = _buildPaneFrame(
             child: widget.detailsBuilder(
@@ -116,7 +123,10 @@ class _HomeWorkbenchBodyState extends State<HomeWorkbenchBody> {
             final showWorkspace = widget.controller.workbenchPage.value ==
                     HomeWorkbenchPage.workspace &&
                 widget.controller.activeScriptName.value.trim().isNotEmpty;
-            return showWorkspace ? details : collection;
+            return Padding(
+              padding: const EdgeInsets.all(10),
+              child: showWorkspace ? details : collection,
+            );
           });
         },
       );
@@ -141,6 +151,7 @@ class _HomeWorkbenchBodyState extends State<HomeWorkbenchBody> {
           onDragEnd: _handleLeftDragEnd,
           collapseSide: null,
           collapseProgress: 0,
+          compactGap: true,
         ),
         SizedBox(width: layout.detailsWidth, child: details),
         if (isThreePane) ...[
@@ -183,7 +194,7 @@ class _HomeWorkbenchBodyState extends State<HomeWorkbenchBody> {
       maxWidth: maxWidth,
       collectionWidth: currentCollectionWidth,
       splitRatio: currentSplitRatio,
-      forceTwoPane: _forceTwoPane,
+      forceTwoPane: !widget.showSidebar || _forceTwoPane,
     );
   }
 
@@ -375,6 +386,7 @@ class _WorkbenchDivider extends StatelessWidget {
     required this.onDragEnd,
     required this.collapseSide,
     required this.collapseProgress,
+    this.compactGap = false,
   });
 
   /// Callback fired when the user starts dragging the divider.
@@ -391,6 +403,9 @@ class _WorkbenchDivider extends StatelessWidget {
 
   /// Normalized progress within the pending collapse buffer.
   final double collapseProgress;
+
+  /// Whether the divider sits flush next to the menu pane.
+  final bool compactGap;
 
   @override
   Widget build(BuildContext context) {
@@ -431,11 +446,12 @@ class _WorkbenchDivider extends StatelessWidget {
                 ),
               Center(
                 child: Container(
-                  width: 3,
-                  height: 40,
+                  width: compactGap ? 2 : 3,
+                  height: compactGap ? 32 : 40,
                   decoration: BoxDecoration(
-                    color:
-                        collapseSide == null ? colors.outlineVariant : colors.primary,
+                    color: collapseSide == null
+                        ? colors.outlineVariant.withValues(alpha: 0.7)
+                        : colors.primary,
                     borderRadius: BorderRadius.circular(999),
                   ),
                 ),

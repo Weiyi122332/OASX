@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:chinese_font_library/chinese_font_library.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_design_tokens.dart';
 
 const List<String> _webChineseFontFallback = <String>[
   'PingFang SC',
@@ -45,13 +46,23 @@ const Map<String, Color> colorSeedMap = {
 
 /// 现代工作台精选色彩风格（浅/深双模式独立调校）。
 enum WorkbenchPalette {
+  lavenderMist(
+    id: 'lavender_mist',
+    i18nKey: I18n.paletteLavender,
+    lightPrimary: Color(0xff5b4ce6),
+    darkPrimary: Color(0xff8b7fff),
+    accent: Color(0xff7c6ef5),
+    lightCanvas: Color(0xffe6e2ee),
+    darkCanvas: Color(0xff11131c),
+    darkCard: Color(0xff191d2a),
+  ),
   jade(
     id: 'jade',
     i18nKey: I18n.paletteJade,
     lightPrimary: Color(0xff0f766e),
     darkPrimary: Color(0xff5eead4),
     accent: Color(0xff14b8a6),
-    lightCanvas: Color(0xfff4f7f7),
+    lightCanvas: Color(0xffe5efef),
     darkCanvas: Color(0xff0d1115),
     darkCard: Color(0xff151c22),
   ),
@@ -61,7 +72,7 @@ enum WorkbenchPalette {
     lightPrimary: Color(0xff3b5bdb),
     darkPrimary: Color(0xff93b4ff),
     accent: Color(0xff6366f1),
-    lightCanvas: Color(0xfff4f6fb),
+    lightCanvas: Color(0xffe7ebf4),
     darkCanvas: Color(0xff0d1017),
     darkCard: Color(0xff151a24),
   ),
@@ -71,7 +82,7 @@ enum WorkbenchPalette {
     lightPrimary: Color(0xffc2415a),
     darkPrimary: Color(0xfff49ca6),
     accent: Color(0xffe11d48),
-    lightCanvas: Color(0xfffaf5f6),
+    lightCanvas: Color(0xfff1e7ea),
     darkCanvas: Color(0xff140f12),
     darkCard: Color(0xff1e161b),
   ),
@@ -81,7 +92,7 @@ enum WorkbenchPalette {
     lightPrimary: Color(0xffb45309),
     darkPrimary: Color(0xfffbbf64),
     accent: Color(0xffd97706),
-    lightCanvas: Color(0xfffaf7f2),
+    lightCanvas: Color(0xfff1ebe1),
     darkCanvas: Color(0xff14110c),
     darkCard: Color(0xff1e1912),
   ),
@@ -91,7 +102,7 @@ enum WorkbenchPalette {
     lightPrimary: Color(0xff6d4aff),
     darkPrimary: Color(0xffc4b5fd),
     accent: Color(0xff8b5cf6),
-    lightCanvas: Color(0xfff6f5fb),
+    lightCanvas: Color(0xffebe6f4),
     darkCanvas: Color(0xff100e18),
     darkCard: Color(0xff191625),
   ),
@@ -101,7 +112,7 @@ enum WorkbenchPalette {
     lightPrimary: Color(0xff334155),
     darkPrimary: Color(0xffcbd5e1),
     accent: Color(0xff64748b),
-    lightCanvas: Color(0xfff5f6f8),
+    lightCanvas: Color(0xffe8ebf0),
     darkCanvas: Color(0xff0f1115),
     darkCard: Color(0xff181b20),
   );
@@ -132,7 +143,7 @@ enum WorkbenchPalette {
         return item;
       }
     }
-    return WorkbenchPalette.jade;
+    return WorkbenchPalette.lavenderMist;
   }
 }
 
@@ -153,18 +164,19 @@ enum WorkbenchDensity {
   }
 }
 
-const workbenchSeed = Color(0xff0f766e);
+const workbenchSeed = Color(0xff5b4ce6);
 
 final lightTheme = buildWorkbenchTheme(brightness: Brightness.light);
 final darkTheme = buildWorkbenchTheme(brightness: Brightness.dark);
 
 ThemeData buildWorkbenchTheme({
   required Brightness brightness,
-  WorkbenchPalette palette = WorkbenchPalette.jade,
+  WorkbenchPalette palette = WorkbenchPalette.lavenderMist,
   WorkbenchDensity density = WorkbenchDensity.comfortable,
 }) {
   final isLight = brightness == Brightness.light;
   final compact = density.isCompact;
+  final isLavender = palette == WorkbenchPalette.lavenderMist;
   final baseColors = ColorScheme.fromSeed(
     seedColor: palette.lightPrimary,
     brightness: brightness,
@@ -176,35 +188,42 @@ ThemeData buildWorkbenchTheme({
           surfaceContainerLowest: const Color(0xffffffff),
           surfaceContainerLow: palette.lightCanvas,
           surfaceContainer: Color.alphaBlend(
-            palette.lightPrimary.withValues(alpha: 0.03),
-            const Color(0xfff1f4f6),
+            palette.lightPrimary.withValues(alpha: 0.04),
+            isLavender ? const Color(0xfff4f1fa) : const Color(0xfff1f4f6),
           ),
           surfaceContainerHigh: Color.alphaBlend(
-            palette.lightPrimary.withValues(alpha: 0.05),
-            const Color(0xffeaedf1),
+            palette.lightPrimary.withValues(alpha: 0.07),
+            isLavender ? const Color(0xffede9f7) : const Color(0xffeaedf1),
           ),
-          outlineVariant: const Color(0xffdde3ea),
+          outlineVariant: isLavender
+              ? const Color(0xffdad5e6)
+              : const Color(0xffdde3ea),
         )
       : baseColors.copyWith(
           surface: palette.darkCard,
           surfaceContainerLowest: palette.darkCanvas,
           surfaceContainerLow: palette.darkCanvas,
           surfaceContainer: Color.alphaBlend(
-            Colors.white.withValues(alpha: 0.03),
+            Colors.white.withValues(alpha: 0.04),
             palette.darkCard,
           ),
           surfaceContainerHigh: Color.alphaBlend(
-            Colors.white.withValues(alpha: 0.06),
+            Colors.white.withValues(alpha: 0.07),
             palette.darkCard,
           ),
-          outlineVariant: const Color(0xff2a323e),
+          outlineVariant: isLavender
+              ? const Color(0xff2b3042)
+              : const Color(0xff2a323e),
         );
 
-  final softBorderColor = colors.outlineVariant.withValues(
-    alpha: isLight ? 0.85 : 0.78,
+  final tokens = OasDesignTokens.fromPalette(
+    brightness: brightness,
+    palette: palette,
+    density: density,
   );
+  final softBorderColor = tokens.borderColor;
   final fieldBorder = OutlineInputBorder(
-    borderRadius: BorderRadius.circular(11),
+    borderRadius: BorderRadius.circular(tokens.controlRadius),
     borderSide: BorderSide(color: softBorderColor),
   );
   final menuShape = RoundedRectangleBorder(
@@ -214,17 +233,18 @@ ThemeData buildWorkbenchTheme({
   return ThemeData(
     useMaterial3: true,
     colorScheme: colors,
+    extensions: <ThemeExtension<dynamic>>[tokens],
     visualDensity: compact
         ? const VisualDensity(horizontal: -1, vertical: -1.5)
         : VisualDensity.standard,
     textTheme: _buildTextTheme(brightness),
-    scaffoldBackgroundColor: colors.surfaceContainerLow,
+    scaffoldBackgroundColor: tokens.canvasBackground,
     cardTheme: CardThemeData(
       elevation: 0,
-      color: colors.surface,
+      color: tokens.cardBackground,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(tokens.cardRadius),
         side: BorderSide(color: softBorderColor),
       ),
     ),

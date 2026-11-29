@@ -307,6 +307,17 @@ class ScriptStatisticsDay {
   /// Total distinct task count shown in the summary.
   int get taskCount => tasks.length;
 
+  /// Total actual execution duration across all tasks on the selected day.
+  double get totalTaskDurationSeconds {
+    var total = 0.0;
+    for (final task in tasks.values) {
+      if (task.totalDurationSeconds > 0) {
+        total += task.totalDurationSeconds;
+      }
+    }
+    return total;
+  }
+
   /// Flattened run entries with their task names.
   List<MapEntry<String, ScriptTaskRunRecord>> get runEntries {
     final entries = <MapEntry<String, ScriptTaskRunRecord>>[];

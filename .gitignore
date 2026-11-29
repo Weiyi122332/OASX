@@ -61,3 +61,9 @@ openspec/
 /pictures/
 /CHANGELATEST.md
 .codegraph/
+
+# Local development documents remain local; only keep root README.md and CHANGELOG.md in Git.
+*.md
+!/README.md
+!/CHANGELOG.md
+/docs/

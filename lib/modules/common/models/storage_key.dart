@@ -3,6 +3,7 @@ enum StorageKey {
   themeMode,
   themePalette,
   uiDensity,
+  uiFontScale,
   language,
   username,
   password,

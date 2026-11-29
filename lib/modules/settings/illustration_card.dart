@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:oasx/service/illustration_service.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
 class IllustrationSettingsCard extends StatefulWidget {
   const IllustrationSettingsCard({super.key, this.service});
@@ -32,19 +33,16 @@ class _IllustrationSettingsCardState extends State<IllustrationSettingsCard> {
   }
 
   @override
-  Widget build(BuildContext context) => Card(
-    child: Padding(
-      padding: const EdgeInsets.all(16),
-      child: Obx(
-        () => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              I18n.illustrationSettings.tr,
-              style: Theme.of(
-                context,
-              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
-            ),
+  Widget build(BuildContext context) => OasCard(
+    child: Obx(
+      () => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          OasSectionHeader(
+            title: I18n.illustrationSettings.tr,
+            icon: Icons.image_outlined,
+          ),
+          const SizedBox(height: 8),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               title: const Text('启用插画背景'),
@@ -122,6 +120,5 @@ class _IllustrationSettingsCardState extends State<IllustrationSettingsCard> {
           ],
         ),
       ),
-    ),
   );
 }

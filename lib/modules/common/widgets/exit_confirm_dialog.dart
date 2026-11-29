@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
 /// Captures the user's desktop close-button choice.
 class ExitConfirmResult {
@@ -60,31 +61,31 @@ class _ExitConfirmDialogState extends State<ExitConfirmDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Center(child: Text(I18n.exitOasx.tr)),
-      content: SizedBox(
-        width: 440,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _ExitPrimaryOptions(
-              minimizeToTray: _minimizeToTray,
-              shutdownOas: _shutdownOas,
-              onMinimizeToTrayChanged: _updateMinimizeToTray,
-              onShutdownOasChanged: _updateShutdownOas,
-            ),
-            const SizedBox(height: 16),
-            _ExitDialogFooter(
-              skipConfirm: _skipConfirm,
-              onSkipConfirmChanged: (value) {
-                setState(() => _skipConfirm = value);
-              },
-              onCancel: Get.back,
-              onConfirm: _confirm,
-            ),
-          ],
-        ),
+    return OasDialog(
+      title: I18n.exitOasx.tr,
+      icon: Icons.power_settings_new_rounded,
+      width: 440,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _ExitPrimaryOptions(
+            minimizeToTray: _minimizeToTray,
+            shutdownOas: _shutdownOas,
+            onMinimizeToTrayChanged: _updateMinimizeToTray,
+            onShutdownOasChanged: _updateShutdownOas,
+          ),
+          const SizedBox(height: 16),
+          _ExitDialogFooter(
+            skipConfirm: _skipConfirm,
+            onSkipConfirmChanged: (value) {
+              setState(() => _skipConfirm = value);
+            },
+            onCancel: Get.back,
+            onConfirm: _confirm,
+          ),
+        ],
       ),
+      actions: const [],
     );
   }
 

@@ -8,25 +8,25 @@ enum HomeWorkbenchLayoutMode {
 }
 
 /// Width reserved for the draggable divider hit area.
-const double kHomeWorkbenchDividerWidth = 16;
+const double kHomeWorkbenchDividerWidth = 10;
 
 /// Default width for the script list pane on desktop layouts.
-const double kHomeWorkbenchDefaultCollectionWidth = 340;
+const double kHomeWorkbenchDefaultCollectionWidth = 212;
 
 /// Minimum width for the script list pane on desktop layouts.
-const double kHomeWorkbenchMinCollectionWidth = 170;
+const double kHomeWorkbenchMinCollectionWidth = 180;
 
 /// Maximum stored width for the script list pane on desktop layouts.
-const double kHomeWorkbenchMaxCollectionWidth = 520;
+const double kHomeWorkbenchMaxCollectionWidth = 340;
 
 /// Minimum width for the active workbench pane.
-const double kHomeWorkbenchMinDetailsWidth = 360;
+const double kHomeWorkbenchMinDetailsWidth = 280;
 
 /// Minimum width for the log pane.
-const double kHomeWorkbenchMinLogWidth = 360;
+const double kHomeWorkbenchMinLogWidth = 380;
 
 /// Default split ratio for the resizable detail region.
-const double kHomeWorkbenchDefaultSplitRatio = 0.5;
+const double kHomeWorkbenchDefaultSplitRatio = 0.34;
 
 /// Identifies which detail pane is pending collapse during divider drag.
 enum HomeWorkbenchCollapseSide {

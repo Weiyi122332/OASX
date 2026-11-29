@@ -24,6 +24,7 @@ class SystemSettingsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return SettingCard(
       title: I18n.systemSetting.tr,
+      icon: Icons.tune_rounded,
       items: [
         SettingItem(
           left: Text(I18n.appearanceMode.tr),
@@ -36,6 +37,10 @@ class SystemSettingsCard extends StatelessWidget {
         SettingItem(
           left: Text(I18n.uiDensity.tr),
           right: const DensitySwitcher(),
+        ),
+        SettingItem(
+          left: Text(I18n.uiFontScale.tr),
+          right: const FontScaleControl(),
         ),
         SettingItem(
           left: Text(I18n.changeLanguage.tr),
@@ -294,6 +299,87 @@ class DensitySwitcher extends StatelessWidget {
             themeService.setDensity(selection.first);
           }
         },
+      );
+    });
+  }
+}
+
+class FontScaleControl extends StatelessWidget {
+  const FontScaleControl({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final themeService = Get.find<ThemeService>();
+    final colors = Theme.of(context).colorScheme;
+    return Obx(() {
+      final scale = themeService.fontScale;
+      final percent = themeService.fontScalePercent;
+      final canDecrease = scale > ThemeService.minFontScale + 0.001;
+      final canIncrease = scale < ThemeService.maxFontScale - 0.001;
+      final isDefault = (scale - ThemeService.defaultFontScale).abs() < 0.001;
+      return ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 340),
+        child: Row(
+          children: [
+            IconButton(
+              tooltip: I18n.uiFontScaleSmall.tr,
+              visualDensity: VisualDensity.compact,
+              onPressed: canDecrease
+                  ? () => themeService.setFontScale(
+                      scale - ThemeService.fontScaleStep,
+                    )
+                  : null,
+              icon: const Icon(Icons.text_decrease_rounded, size: 18),
+            ),
+            Expanded(
+              child: Slider(
+                value: scale,
+                min: ThemeService.minFontScale,
+                max: ThemeService.maxFontScale,
+                divisions: 9,
+                label: '$percent%',
+                onChanged: themeService.setFontScale,
+              ),
+            ),
+            IconButton(
+              tooltip: I18n.uiFontScaleLarge.tr,
+              visualDensity: VisualDensity.compact,
+              onPressed: canIncrease
+                  ? () => themeService.setFontScale(
+                      scale + ThemeService.fontScaleStep,
+                    )
+                  : null,
+              icon: const Icon(Icons.text_increase_rounded, size: 18),
+            ),
+            SizedBox(
+              width: 44,
+              child: Text(
+                '$percent%',
+                textAlign: TextAlign.end,
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ),
+            if (!isDefault) ...[
+              const SizedBox(width: 4),
+              TextButton(
+                style: TextButton.styleFrom(
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: Size.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                onPressed: themeService.resetFontScale,
+                child: Text(
+                  I18n.uiFontScaleReset.tr,
+                  style: TextStyle(color: colors.primary),
+                ),
+              ),
+            ],
+          ],
+        ),
       );
     });
   }

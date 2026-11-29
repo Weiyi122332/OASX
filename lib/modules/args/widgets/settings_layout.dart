@@ -258,21 +258,19 @@ class _SettingsVariantPicker extends StatelessWidget {
     final enabledCount = summaries.values
         .where((item) => item.configured && item.enabled)
         .length;
-    final colors = Theme.of(context).colorScheme;
+    final tokens = context.oasTokens;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 4, 12, 10),
+          padding: const EdgeInsets.fromLTRB(12, 6, 12, 10),
           child: Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: colors.surfaceContainerLow,
+              color: tokens.canvasBackground,
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                color: colors.outlineVariant.withValues(alpha: 0.7),
-              ),
+              border: Border.all(color: tokens.borderColor),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -389,12 +387,9 @@ class _SummaryBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final bg = highlighted
-        ? colors.primaryContainer.withValues(alpha: 0.7)
-        : colors.surfaceContainerHigh;
-    final fg = highlighted
-        ? colors.onPrimaryContainer
-        : colors.onSurfaceVariant;
+    final tokens = context.oasTokens;
+    final bg = highlighted ? tokens.softAccent : colors.surfaceContainerHigh;
+    final fg = highlighted ? colors.primary : colors.onSurfaceVariant;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(

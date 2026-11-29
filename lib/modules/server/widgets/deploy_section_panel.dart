@@ -7,6 +7,7 @@ import 'package:oasx/modules/server/controllers/server_controller.dart';
 import 'package:oasx/modules/server/widgets/deploy_import_dialog.dart';
 import 'package:oasx/modules/server/widgets/deploy_yaml_editor.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
 /// Displays deploy.yaml editing as a collapsible panel matching log panels.
 class DeploySectionPanel extends StatefulWidget {
@@ -38,8 +39,10 @@ class _DeploySectionPanelState extends State<DeploySectionPanel> {
     return GetX<ServerController>(
       builder: (controller) {
         final authenticated = controller.rootPathAuthenticated.value;
-        return Card(
-          margin: const EdgeInsets.fromLTRB(0, 0, 0, 10),
+        return OasCard(
+          enableGlass: true,
+          padding: EdgeInsets.zero,
+          margin: const EdgeInsets.only(bottom: 10),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

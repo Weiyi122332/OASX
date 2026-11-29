@@ -3,6 +3,7 @@ import 'package:get/get.dart';
 import 'package:oasx/modules/home/models/script_statistics_models.dart';
 import 'package:oasx/modules/home/widgets/statistics_formatters.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
 /// Task execution detail list rendered below the chart.
 class ScriptStatisticsDetailSection extends StatelessWidget {
@@ -61,14 +62,14 @@ class _DetailPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.oasTokens;
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 18),
       decoration: BoxDecoration(
+        color: tokens.canvasBackground,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: Theme.of(context).colorScheme.outlineVariant,
-        ),
+        border: Border.all(color: tokens.borderColor),
       ),
       child: Text(
         label,
@@ -94,12 +95,13 @@ class _RunCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final color = statisticsTaskColor(taskName);
     final scheme = Theme.of(context).colorScheme;
+    final tokens = context.oasTokens;
     final hasBattle = run.battleCount > 0;
-    return Card(
-      margin: EdgeInsets.zero,
-      child: Padding(
-        padding: const EdgeInsets.all(14),
-        child: Row(
+    return OasCard(
+      backgroundColor: tokens.canvasBackground,
+      padding: const EdgeInsets.all(14),
+      borderRadius: 12,
+      child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Container(
@@ -152,7 +154,6 @@ class _RunCard extends StatelessWidget {
             ),
           ],
         ),
-      ),
     );
   }
 }

@@ -4,91 +4,134 @@ import 'package:get/get.dart';
 import 'package:oasx/service/app_update/models/app_update_plan.dart';
 import 'package:oasx/service/app_update_service.dart';
 import 'package:oasx/translation/i18n_content.dart';
-import 'package:styled_widget/styled_widget.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
 /// Renders the shared app update dialog.
 class AppUpdateDialog extends StatelessWidget {
-  /// Creates the shared app update dialog.
   const AppUpdateDialog({
     super.key,
     required this.plan,
     required this.service,
   });
 
-  /// Update plan resolved for the current platform.
   final AppUpdatePlan plan;
-
-  /// Service used to trigger update actions.
   final AppUpdateService service;
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(I18n.findNewVersion.tr),
-      content: _buildContent().constrained(width: 320, height: 360),
-      actions: _buildActions(),
+    return OasDialog(
+      title: I18n.findNewVersion.tr,
+      icon: Icons.system_update_rounded,
+      width: 440,
+      scrollable: false,
+      content: _buildContent(context),
+      actions: [_buildActions(context)],
     );
   }
 
-  /// Builds the update summary content.
-  Widget _buildContent() {
-    return SingleChildScrollView(
-      child: <Widget>[
-        Text('${I18n.latestVersion.tr}: ${plan.release.version ?? 'v0.0.0'}'),
-        Text('${I18n.currentVersion.tr}: ${plan.currentVersion}'),
-        if (!plan.canInstallInApp) Text(I18n.updateReleasePageOnly.tr),
-        MarkdownBody(data: plan.release.body ?? ''),
-      ].toColumn(crossAxisAlignment: CrossAxisAlignment.start),
+  Widget _buildContent(BuildContext context) {
+    final tokens = context.oasTokens;
+    return SizedBox(
+      height: 320,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              OasStatusBadge(
+                label:
+                    '${I18n.latestVersion.tr}: ${plan.release.version ?? 'v0.0.0'}',
+                tone: OasBadgeTone.primary,
+                showDot: true,
+              ),
+              OasStatusBadge(
+                label: '${I18n.currentVersion.tr}: ${plan.currentVersion}',
+                tone: OasBadgeTone.neutral,
+              ),
+            ],
+          ),
+          if (!plan.canInstallInApp) ...[
+            const SizedBox(height: 8),
+            Text(
+              I18n.updateReleasePageOnly.tr,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          Expanded(
+            child: Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: tokens.canvasBackground,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: tokens.borderColor),
+              ),
+              child: SingleChildScrollView(
+                child: MarkdownBody(data: plan.release.body ?? ''),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
-  /// Builds the download progress section shown above the action buttons.
   Widget _buildProgressSection() {
     if (!service.isInstalling.value) {
       return const SizedBox.shrink();
     }
     final progress = service.downloadProgress.value;
     final hasKnownTotal = progress >= 0;
-    return <Widget>[
-      LinearProgressIndicator(value: hasKnownTotal ? progress : null),
-      Text(service.downloadProgressLabel.value),
-    ].toColumn(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      separator: const SizedBox(height: 6),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        LinearProgressIndicator(value: hasKnownTotal ? progress : null),
+        const SizedBox(height: 6),
+        Text(service.downloadProgressLabel.value),
+      ],
     );
   }
 
-  /// Builds the dialog actions for release-page and install flows.
-  List<Widget> _buildActions() {
-    return [
-      Obx(() {
-        return <Widget>[
-          _buildProgressSection(),
-          <Widget>[
-            TextButton(
-              onPressed: () => service.openReleasePage(plan.release),
-              child: Text(I18n.openReleasePage.tr),
-            ),
-            if (plan.canInstallInApp)
-              FilledButton(
-                onPressed: service.isInstalling.value
-                    ? null
-                    : () => service.installUpdate(plan),
-                child: Text(
-                  service.isInstalling.value
-                      ? I18n.updateDownloading.tr
-                      : plan.installActionKey.tr,
-                ),
-              ),
-          ].toRow(
-            mainAxisAlignment: MainAxisAlignment.end,
-            separator: const SizedBox(width: 8),
-          ),
-        ].toColumn(
+  Widget _buildActions(BuildContext context) {
+    return SizedBox(
+      width: double.infinity,
+      child: Obx(() {
+        return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
-          separator: const SizedBox(height: 12),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _buildProgressSection(),
+            if (service.isInstalling.value) const SizedBox(height: 12),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton(
+                  onPressed: () => service.openReleasePage(plan.release),
+                  child: Text(I18n.openReleasePage.tr),
+                ),
+                if (plan.canInstallInApp) ...[
+                  const SizedBox(width: 8),
+                  FilledButton(
+                    onPressed: service.isInstalling.value
+                        ? null
+                        : () => service.installUpdate(plan),
+                    child: Text(
+                      service.isInstalling.value
+                          ? I18n.updateDownloading.tr
+                          : plan.installActionKey.tr,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ],
         );
       }),
-    ];
+    );
   }
 }

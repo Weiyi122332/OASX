@@ -11,6 +11,7 @@ import 'package:oasx/modules/home/widgets/split_scroll_row.dart';
 import 'package:oasx/modules/home/widgets/task_parameter_panel.dart';
 import 'package:oasx/service/theme_service.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
 bool isTaskCatalogSchedulable(String groupName, String taskName) {
   if (groupName != I18n.script) {
@@ -98,8 +99,23 @@ class _TaskCatalogPanelState extends State<TaskCatalogPanel> {
     bool quickScheduleLocked,
   ) {
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _buildToolbar(),
+        OasCard(
+          padding: const EdgeInsets.all(12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              OasSectionHeader(
+                title: I18n.homeTasksTab.tr,
+                subtitle: widget.scriptModel.name,
+                icon: Icons.checklist_rounded,
+              ),
+              const SizedBox(height: 10),
+              _buildToolbar(),
+            ],
+          ),
+        ),
         const SizedBox(height: 12),
         Expanded(
           child: FutureBuilder<Map<String, List<String>>>(
@@ -110,7 +126,9 @@ class _TaskCatalogPanelState extends State<TaskCatalogPanel> {
               }
               if (snapshot.hasError) {
                 return Center(
-                  child: Text('${I18n.error.tr}: ${snapshot.error}'),
+                  child: OasCard(
+                    child: Text('${I18n.error.tr}: ${snapshot.error}'),
+                  ),
                 );
               }
               final enabledTaskNames = widget.controller.enabledTaskNamesFor(
@@ -122,22 +140,13 @@ class _TaskCatalogPanelState extends State<TaskCatalogPanel> {
                 enabledTaskNames,
               );
               if (sections.isEmpty) {
-                return Center(child: Text(I18n.taskNotFound.tr));
+                return Center(child: OasCard(child: Text(I18n.taskNotFound.tr)));
               }
               return ListView.separated(
                 key: const PageStorageKey<String>('home-task-catalog-list'),
                 controller: _scrollController,
                 itemCount: sections.length,
-                separatorBuilder: (context, index) => Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10),
-                  child: Divider(
-                    height: 1,
-                    thickness: 1,
-                    color: Theme.of(
-                      context,
-                    ).colorScheme.outlineVariant.withValues(alpha: 0.7),
-                  ),
-                ),
+                separatorBuilder: (context, index) => const SizedBox(height: 10),
                 itemBuilder: (context, index) => _CatalogSectionCard(
                   controller: widget.controller,
                   sourceScriptName: widget.scriptModel.name,
@@ -622,25 +631,21 @@ class _CatalogSectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final effectiveExpanded = forceExpanded || expanded;
     final scheme = Theme.of(context).colorScheme;
-    final cardColor = Theme.of(context).cardColor;
+    final tokens = context.oasTokens;
     final isDraggingGroup =
         activeDragPayload?.matchesTaskCatalogGroup(
           sourceScriptName,
           section.groupName,
         ) ??
         false;
-    return Card(
-      margin: EdgeInsets.zero,
-      clipBehavior: Clip.antiAlias,
-      color: isDraggingGroup
-          ? scheme.primaryContainer.withValues(alpha: 0.35)
+    return OasCard(
+      padding: EdgeInsets.zero,
+      backgroundColor: isDraggingGroup
+          ? tokens.softAccent
           : effectiveExpanded
-          ? cardColor
-          : scheme.surfaceContainerLow,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.7)),
-      ),
+          ? tokens.cardBackground
+          : tokens.menuBackground,
+      borderColor: isDraggingGroup ? scheme.primary : tokens.borderColor,
       child: Column(
         children: [
           InkWell(
@@ -669,11 +674,7 @@ class _CatalogSectionCard extends StatelessWidget {
             ),
           ),
           if (effectiveExpanded) ...[
-            Divider(
-              height: 1,
-              thickness: 1,
-              color: scheme.outlineVariant.withValues(alpha: 0.45),
-            ),
+            Divider(height: 1, thickness: 1, color: tokens.subtleBorderColor),
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
               child: Column(
@@ -683,7 +684,8 @@ class _CatalogSectionCard extends StatelessWidget {
                     index < section.tasks.length;
                     index++
                   ) ...[
-                    if (index > 0) const Divider(height: 1),
+                    if (index > 0)
+                      Divider(height: 1, color: tokens.subtleBorderColor),
                     _CatalogTaskRow(
                       controller: controller,
                       sourceScriptName: sourceScriptName,

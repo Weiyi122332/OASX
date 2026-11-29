@@ -5,6 +5,7 @@ import 'package:oasx/modules/home/controllers/dashboard_controller.dart';
 import 'package:oasx/modules/home/models/config_model.dart';
 import 'package:oasx/modules/home/widgets/task_json_transfer_actions.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
 class TaskParameterPanel extends StatefulWidget {
   const TaskParameterPanel({
@@ -44,6 +45,10 @@ class _TaskParameterPanelState extends State<TaskParameterPanel> {
 
   @override
   Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final tokens = context.oasTokens;
+
     return Obx(() {
       _ensureLoad();
       final dragPayload = widget.controller.activeDragPayload.value;
@@ -55,65 +60,116 @@ class _TaskParameterPanelState extends State<TaskParameterPanel> {
       if (future == null) {
         return const SizedBox.shrink();
       }
+      final canQuickRun =
+          _taskName != I18n.script &&
+          _taskName != I18n.globalGame &&
+          widget.controller.canQuickScheduleTask(
+            widget.scriptModel,
+            _taskName,
+          );
+
+      final linked = widget.controller.isLinkModeEnabled.value;
+      final linkedCount = widget.controller.validLinkedScripts.length;
+
       return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              IconButton(
-                tooltip: I18n.back.tr,
-                onPressed: () async {
-                  await widget.onBack();
-                },
-                icon: const Icon(Icons.arrow_back_rounded),
-              ),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Text(
-                        _taskName.tr,
-                        style: Theme.of(context).textTheme.titleMedium,
+          OasCard(
+            enableGlass: true,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+            margin: const EdgeInsets.only(bottom: 8),
+            child: Row(
+              children: [
+                IconButton(
+                  tooltip: I18n.back.tr,
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () async {
+                    await widget.onBack();
+                  },
+                  icon: const Icon(Icons.arrow_back_rounded, size: 20),
+                ),
+                const SizedBox(width: 4),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        '${I18n.homeTasksTab.tr} / ${_taskName.tr}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.labelSmall?.copyWith(
+                          color: colors.onSurfaceVariant,
+                        ),
                       ),
-                    ),
-                    if (_scriptName.isNotEmpty) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Theme.of(
-                            context,
-                          ).colorScheme.surfaceContainerHigh,
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          _scriptName,
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurfaceVariant,
+                      const SizedBox(height: 2),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              _taskName.tr,
+                              style: theme.textTheme.titleMedium?.copyWith(
+                                fontWeight: FontWeight.w700,
                               ),
-                        ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          if (_scriptName.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            OasStatusBadge(
+                              label: _scriptName,
+                              tone: OasBadgeTone.primary,
+                              compact: true,
+                            ),
+                          ],
+                          if (linked && linkedCount > 1) ...[
+                            const SizedBox(width: 6),
+                            OasStatusBadge(
+                              label: I18n.selectedCount.trParams({
+                                'count': '$linkedCount',
+                              }),
+                              tone: OasBadgeTone.running,
+                              compact: true,
+                            ),
+                          ],
+                        ],
                       ),
                     ],
-                  ],
+                  ),
                 ),
-              ),
-              TaskJsonTransferActions(
-                configName: _scriptName,
-                taskName: _taskName,
-                onImported: _reloadCurrentTask,
-              ),
-            ],
+                if (canQuickRun) ...[
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      final ok = await widget.controller.quickScheduleTask(
+                        scriptName: _scriptName,
+                        taskName: _taskName,
+                        runNow: true,
+                      );
+                      if (ok) {
+                        Get.snackbar(I18n.success.tr, _taskName.tr);
+                      }
+                    },
+                    icon: const Icon(Icons.flash_on_rounded, size: 15),
+                    label: Text(I18n.homeQuickRun.tr),
+                  ),
+                  const SizedBox(width: 6),
+                ],
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: tokens.cardInnerBackground,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(color: tokens.subtleBorderColor),
+                  ),
+                  child: TaskJsonTransferActions(
+                    configName: _scriptName,
+                    taskName: _taskName,
+                    onImported: _reloadCurrentTask,
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
           Expanded(
             child: FutureBuilder<void>(
               key: ValueKey(_loadKey),
@@ -124,7 +180,10 @@ class _TaskParameterPanelState extends State<TaskParameterPanel> {
                 }
                 if (snapshot.hasError) {
                   return Center(
-                    child: Text('${I18n.error.tr}: ${snapshot.error}'),
+                    child: OasCard(
+                      enableGlass: true,
+                      child: Text('${I18n.error.tr}: ${snapshot.error}'),
+                    ),
                   );
                 }
                 return Args(
@@ -133,6 +192,7 @@ class _TaskParameterPanelState extends State<TaskParameterPanel> {
                   taskName: _taskName,
                   groupDraggable: canDragGroups,
                   stagingMode: true,
+                  showSectionToc: true,
                   activeDragPayload: dragPayload,
                   groupDragPayloadBuilder: canDragGroups
                       ? (groupName) => widget.controller.buildGroupDragPayload(

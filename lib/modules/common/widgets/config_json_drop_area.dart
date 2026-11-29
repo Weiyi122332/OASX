@@ -2,6 +2,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_ui.dart';
 import 'package:styled_widget/styled_widget.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
@@ -47,14 +48,11 @@ class _ConfigJsonDropAreaState extends State<ConfigJsonDropArea> {
   }
 
   BoxDecoration _decoration(ThemeData theme) {
+    final tokens = context.oasTokens;
     return BoxDecoration(
-      color: _dragging
-          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.28)
-          : theme.colorScheme.surfaceContainerLow,
+      color: _dragging ? tokens.softAccent : tokens.canvasBackground,
       border: Border.all(
-        color: _dragging
-            ? theme.colorScheme.primary
-            : theme.colorScheme.outlineVariant,
+        color: _dragging ? theme.colorScheme.primary : tokens.borderColor,
       ),
       borderRadius: BorderRadius.circular(12),
     );

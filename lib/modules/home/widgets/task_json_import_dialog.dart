@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_ui.dart';
 import 'package:super_drag_and_drop/super_drag_and_drop.dart';
 
 class TaskJsonImportRequest {
@@ -44,41 +45,40 @@ class _TaskJsonImportDialogState extends State<TaskJsonImportDialog> {
 
   @override
   Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(I18n.taskJsonImport.tr),
-      content: SizedBox(
-        width: 320,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              I18n.taskJsonChooseOne.tr,
-              style: Theme.of(context).textTheme.bodySmall,
+    return OasDialog(
+      title: I18n.taskJsonImport.tr,
+      icon: Icons.file_download_outlined,
+      width: 400,
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            I18n.taskJsonChooseOne.tr,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: 8),
+          TextField(
+            controller: _textController,
+            minLines: 2,
+            maxLines: 3,
+            decoration: InputDecoration(
+              hintText: I18n.taskJsonTextHint.tr,
+              hintStyle: Theme.of(context).textTheme.bodyMedium,
             ),
+          ),
+          const SizedBox(height: 12),
+          _buildDropArea(context),
+          if (_errorText != null) ...[
             const SizedBox(height: 8),
-            TextField(
-              controller: _textController,
-              minLines: 2,
-              maxLines: 3,
-              decoration: InputDecoration(
-                hintText: I18n.taskJsonTextHint.tr,
-                hintStyle: Theme.of(context).textTheme.bodyMedium,
+            Text(
+              _errorText!,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: context.oasTokens.errorColor,
               ),
             ),
-            const SizedBox(height: 12),
-            _buildDropArea(context),
-            if (_errorText != null) ...[
-              const SizedBox(height: 8),
-              Text(
-                _errorText!,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.error,
-                ),
-              ),
-            ],
           ],
-        ),
+        ],
       ),
       actions: [
         TextButton(
@@ -107,8 +107,8 @@ class _TaskJsonImportDialogState extends State<TaskJsonImportDialog> {
 
   Widget _buildDropArea(BuildContext context) {
     final theme = Theme.of(context);
+    final tokens = context.oasTokens;
     return SizedBox(
-      width: 320,
       height: 120,
       child: DropRegion(
         formats: const [Formats.fileUri],
@@ -119,21 +119,17 @@ class _TaskJsonImportDialogState extends State<TaskJsonImportDialog> {
         onDropEnded: (_) => _setDragging(false),
         onPerformDrop: _onPerformDrop,
         child: InkWell(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(12),
           onTap: _pickFile,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: _dragging
-                  ? theme.colorScheme.primaryContainer.withValues(alpha: 0.28)
-                  : theme.colorScheme.surfaceContainerHighest.withValues(
-                      alpha: 0.34,
-                    ),
+              color: _dragging ? tokens.softAccent : tokens.canvasBackground,
               border: Border.all(
                 color: _dragging
                     ? theme.colorScheme.primary
-                    : theme.colorScheme.outlineVariant,
+                    : tokens.borderColor,
               ),
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
             ),
             child: Center(
               child: Padding(

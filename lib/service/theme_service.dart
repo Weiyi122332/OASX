@@ -8,14 +8,22 @@ import 'package:oasx/modules/common/models/storage_key.dart';
 import 'package:oasx/service/system_tray_service.dart';
 
 class ThemeService extends GetxService {
+  static const double minFontScale = 0.85;
+  static const double maxFontScale = 1.30;
+  static const double defaultFontScale = 1.0;
+  static const double fontScaleStep = 0.05;
+
   final _storage = GetStorage();
   final _themeMode = ThemeMode.light.obs;
-  final _palette = WorkbenchPalette.jade.obs;
+  final _palette = WorkbenchPalette.lavenderMist.obs;
   final _density = WorkbenchDensity.comfortable.obs;
+  final _fontScale = defaultFontScale.obs;
 
   ThemeMode get themeMode => _themeMode.value;
   WorkbenchPalette get palette => _palette.value;
   WorkbenchDensity get density => _density.value;
+  double get fontScale => _fontScale.value;
+  int get fontScalePercent => (_fontScale.value * 100).round();
   bool get isCompact => _density.value.isCompact;
 
   bool get isDarkMode {
@@ -56,8 +64,39 @@ class ThemeService extends GetxService {
     _density.value = WorkbenchDensity.fromId(
       _storage.read<String>(StorageKey.uiDensity.name),
     );
+    final savedFontScale = _storage.read(StorageKey.uiFontScale.name);
+    final parsedScale = switch (savedFontScale) {
+      num() => savedFontScale.toDouble(),
+      String() => double.tryParse(savedFontScale),
+      _ => null,
+    };
+    _fontScale.value = normalizeFontScale(parsedScale ?? defaultFontScale);
     _applyTheme();
     super.onInit();
+  }
+
+  static double normalizeFontScale(double value) {
+    if (!value.isFinite) {
+      return defaultFontScale;
+    }
+    final clamped = value.clamp(minFontScale, maxFontScale);
+    final stepped = (clamped / fontScaleStep).round() * fontScaleStep;
+    return double.parse(
+      stepped.clamp(minFontScale, maxFontScale).toStringAsFixed(2),
+    );
+  }
+
+  void setFontScale(double value) {
+    final normalized = normalizeFontScale(value);
+    if ((_fontScale.value - normalized).abs() < 0.001) {
+      return;
+    }
+    _fontScale.value = normalized;
+    _storage.write(StorageKey.uiFontScale.name, normalized);
+  }
+
+  void resetFontScale() {
+    setFontScale(defaultFontScale);
   }
 
   void switchTheme([bool? dark]) {

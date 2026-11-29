@@ -76,23 +76,24 @@ class _ArgumentViewState extends State<ArgumentView> {
           ? Get.find<ThemeService>().isCompact
           : false;
       final colors = Theme.of(context).colorScheme;
+      final tokens = context.oasTokens;
       final title = _title();
       final form = _buildFormSection();
       return AnimatedContainer(
         duration: const Duration(milliseconds: 140),
         margin: EdgeInsets.symmetric(
           horizontal: 8,
-          vertical: compact ? 1 : 2,
+          vertical: compact ? 2 : 3,
         ),
         padding: EdgeInsets.fromLTRB(
-          isDirty ? 9 : 12,
-          compact ? 4 : 6,
+          isDirty ? 10 : 12,
+          compact ? 6 : 9,
           12,
-          compact ? 6 : 10,
+          compact ? 6 : 9,
         ),
         decoration: BoxDecoration(
           color: isDirty
-              ? colors.primaryContainer.withValues(alpha: 0.16)
+              ? tokens.softAccent.withValues(alpha: 0.55)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(10),
           border: isDirty

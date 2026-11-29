@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:oasx/modules/args/index.dart';
-import 'package:oasx/modules/home/controllers/dashboard_controller.dart';
 import 'package:oasx/modules/home/config_actions.dart';
+import 'package:oasx/modules/home/controllers/dashboard_controller.dart';
 import 'package:oasx/modules/home/models/home_workbench_layout.dart';
 import 'package:oasx/modules/home/widgets/active_config_panel.dart';
 import 'package:oasx/modules/home/widgets/config_collection_panel.dart';
+import 'package:oasx/modules/home/widgets/config_side_menu_panel.dart';
 import 'package:oasx/modules/home/widgets/home_workbench_body.dart';
 import 'package:oasx/modules/home/widgets/workbench_sidebar_panel.dart';
 import 'package:oasx/service/script_service.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
 class ConfigWorkbench extends StatelessWidget {
   const ConfigWorkbench({
@@ -31,56 +33,91 @@ class ConfigWorkbench extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return HomeWorkbenchBody(
-      controller: controller,
-      collectionBuilder: (layoutMode) => ConfigCollectionPanel(
+    return Obx(() {
+      final showOverviewSidebar =
+          controller.activeWorkbenchTab.value == HomeWorkbenchTab.status;
+      return HomeWorkbenchBody(
         controller: controller,
-        fillHeight: true,
-        loadingAddScript: loadingAddScript,
-        refreshingScripts: refreshingScripts,
-        onAddScriptTap: onAddScriptTap,
-        onRefreshScriptsTap: onRefreshScriptsTap,
-        onActivateScript: (scriptName) =>
-            _activateScript(context, scriptName, layoutMode),
-        onTogglePower: (scriptName, enable) =>
-            controller.applySelectionPowerToggle(
-              sourceScript: scriptName,
-              enable: enable,
-            ),
-        onRenameScript: (scriptName) => _renameScript(context, scriptName),
-        onExportScript: _exportScript,
-        onDeleteScript: (scriptName) => _deleteScript(context, scriptName),
-      ),
-      detailsBuilder: (layoutMode, onExpandRightSidebar) => ActiveConfigPanel(
-        controller: controller,
-        layoutMode: layoutMode,
-        onChangeTab: (tab) => _changeTab(context, tab),
-        onOpenTask: (taskName, source) =>
-            _openTaskFromSource(context, taskName, source),
-        onTogglePower: (scriptName, enable) =>
-            controller.applySelectionPowerToggle(
-              sourceScript: scriptName,
-              enable: enable,
-            ),
-        onRenameScript: (scriptName) => _renameScript(context, scriptName),
-        onDeleteScript: (scriptName) => _deleteScript(context, scriptName),
-        onSetNextRun: _setTaskNextRun,
-        onQuickRun: (taskName) => _quickSchedule(taskName, true),
-        onQuickWait: (taskName) => _quickSchedule(taskName, false),
-        onBulkQuickRun: () => _bulkQuickSchedule(true),
-        onBulkQuickWait: () => _bulkQuickSchedule(false),
-        onExpandRightSidebar: onExpandRightSidebar,
-        onBackToScripts: layoutMode == HomeWorkbenchLayoutMode.singlePane
-            ? () => _showScriptListPage(context)
-            : null,
-      ),
-      sidebar: Obx(() {
-        return WorkbenchSidebarPanel(
+        showSidebar: showOverviewSidebar,
+        collectionBuilder: (layoutMode) {
+          if (layoutMode == HomeWorkbenchLayoutMode.singlePane) {
+            return ConfigCollectionPanel(
+              controller: controller,
+              fillHeight: true,
+              loadingAddScript: loadingAddScript,
+              refreshingScripts: refreshingScripts,
+              onAddScriptTap: onAddScriptTap,
+              onRefreshScriptsTap: onRefreshScriptsTap,
+              onActivateScript: (scriptName) =>
+                  _activateScript(context, scriptName, layoutMode),
+              onTogglePower: (scriptName, enable) =>
+                  controller.applySelectionPowerToggle(
+                    sourceScript: scriptName,
+                    enable: enable,
+                  ),
+              onRenameScript: (scriptName) =>
+                  _renameScript(context, scriptName),
+              onExportScript: _exportScript,
+              onDeleteScript: (scriptName) =>
+                  _deleteScript(context, scriptName),
+            );
+          }
+          return ConfigSideMenuPanel(
+            controller: controller,
+            layoutMode: layoutMode,
+            onChangeTab: (tab) => _changeTab(context, tab),
+            onOpenTask: (taskName, source) =>
+                _openTaskFromSource(context, taskName, source),
+            onTogglePower: (scriptName, enable) =>
+                controller.applySelectionPowerToggle(
+                  sourceScript: scriptName,
+                  enable: enable,
+                ),
+            onRenameScript: (scriptName) => _renameScript(context, scriptName),
+            onExportScript: _exportScript,
+            onDeleteScript: (scriptName) => _deleteScript(context, scriptName),
+          );
+        },
+        detailsBuilder: (layoutMode, onExpandRightSidebar) => ActiveConfigPanel(
           controller: controller,
-          scriptName: controller.activeScriptName.value,
-        );
-      }),
-    );
+          layoutMode: layoutMode,
+          onChangeTab: (tab) => _changeTab(context, tab),
+          onOpenTask: (taskName, source) =>
+              _openTaskFromSource(context, taskName, source),
+          onTogglePower: (scriptName, enable) =>
+              controller.applySelectionPowerToggle(
+                sourceScript: scriptName,
+                enable: enable,
+              ),
+          onRenameScript: (scriptName) => _renameScript(context, scriptName),
+          onExportScript: _exportScript,
+          onDeleteScript: (scriptName) => _deleteScript(context, scriptName),
+          onSetNextRun: _setTaskNextRun,
+          onQuickRun: (taskName) => _quickSchedule(taskName, true),
+          onQuickWait: (taskName) => _quickSchedule(taskName, false),
+          onBulkQuickRun: () => _bulkQuickSchedule(true),
+          onBulkQuickWait: () => _bulkQuickSchedule(false),
+          onExpandRightSidebar: onExpandRightSidebar,
+          onBackToScripts: layoutMode == HomeWorkbenchLayoutMode.singlePane
+              ? () => _showScriptListPage(context)
+              : null,
+        ),
+        sidebar: Obx(() {
+          return WorkbenchSidebarPanel(
+            controller: controller,
+            scriptName: controller.activeScriptName.value,
+            onOpenStats: () => _changeTab(context, HomeWorkbenchTab.stats),
+            onOpenResources: () =>
+                _changeTab(context, HomeWorkbenchTab.resources),
+            onOpenTaskParams: (taskName) => _openTaskFromSource(
+              context,
+              taskName,
+              HomeTaskParameterEntrySource.overview,
+            ),
+          );
+        }),
+      );
+    });
   }
 
   Future<void> _activateScript(
@@ -106,12 +143,14 @@ class ConfigWorkbench extends StatelessWidget {
   }
 
   Future<void> _changeTab(BuildContext context, HomeWorkbenchTab tab) async {
-    if (controller.activeWorkbenchTab.value == tab) {
+    if (controller.activeWorkbenchTab.value == tab &&
+        controller.activeTaskName.value.trim().isEmpty) {
       return;
     }
     if (!await _confirmDiscardDraft(context)) {
       return;
     }
+    controller.clearActiveTask();
     controller.setActiveWorkbenchTabValue(tab);
   }
 
@@ -127,6 +166,10 @@ class ConfigWorkbench extends StatelessWidget {
     String taskName,
     HomeTaskParameterEntrySource source,
   ) async {
+    if (controller.activeTaskName.value.trim() == taskName.trim() &&
+        controller.activeWorkbenchTab.value == HomeWorkbenchTab.tasks) {
+      return;
+    }
     if (!await _confirmDiscardDraft(context)) {
       return;
     }
@@ -229,8 +272,10 @@ class ConfigWorkbench extends StatelessWidget {
     }
     final result = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(I18n.argsDiscardChanges.tr),
+      builder: (dialogContext) => OasDialog(
+        title: I18n.argsDiscardChanges.tr,
+        icon: Icons.warning_amber_rounded,
+        width: 380,
         content: Text(I18n.argsUnsavedPrompt.tr),
         actions: [
           TextButton(

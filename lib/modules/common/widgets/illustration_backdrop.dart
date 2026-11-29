@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:oasx/service/illustration_service.dart';
+import 'package:oasx/ui/oas_design_tokens.dart';
 
 /// One background under the navigator, shared by home/settings/server routes.
 class IllustrationBackdrop extends StatelessWidget {
@@ -48,8 +49,36 @@ class IllustrationBackdrop extends StatelessWidget {
 /// Keep text/control colors intact while allowing the bottom image through.
 ThemeData illustrationSurfaceTheme(ThemeData theme) {
   final colors = theme.colorScheme;
+  final isLight = theme.brightness == Brightness.light;
+  final tokens = theme.extension<OasDesignTokens>();
+  final nextExtensions = Map<Object, ThemeExtension<dynamic>>.from(
+    theme.extensions,
+  );
+  if (tokens != null) {
+    nextExtensions[OasDesignTokens] = tokens.copyWith(
+      railBackground: tokens.railBackground.withValues(alpha: isLight ? .62 : .68),
+      menuBackground: tokens.menuBackground.withValues(alpha: isLight ? .66 : .72),
+      canvasBackground: Colors.transparent,
+      cardBackground: tokens.cardBackground.withValues(alpha: isLight ? .66 : .74),
+      cardInnerBackground: tokens.cardInnerBackground.withValues(
+        alpha: isLight ? .50 : .58,
+      ),
+      terminalBackground: tokens.terminalBackground.withValues(
+        alpha: isLight ? .62 : .72,
+      ),
+      borderColor: isLight
+          ? Colors.white.withValues(alpha: .85)
+          : Colors.white.withValues(alpha: .14),
+      subtleBorderColor: isLight
+          ? colors.primary.withValues(alpha: .14)
+          : Colors.white.withValues(alpha: .08),
+      softAccent: tokens.softAccent.withValues(alpha: .84),
+      cardBlurSigma: 16.0,
+    );
+  }
   return theme.copyWith(
     scaffoldBackgroundColor: Colors.transparent,
+    extensions: nextExtensions.values,
     canvasColor: colors.surface.withValues(alpha: .8),
     colorScheme: colors.copyWith(
       surfaceContainerLowest: colors.surfaceContainerLowest.withValues(

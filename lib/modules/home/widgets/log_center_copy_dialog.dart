@@ -56,69 +56,54 @@ class _LogCenterCopyDialogState extends State<LogCenterCopyDialog> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final tokens = context.oasTokens;
     final selectionStyle = DefaultSelectionStyle.of(context);
     final selectionColor =
         selectionStyle.selectionColor ??
         theme.colorScheme.primary.withValues(alpha: 0.28);
-    return Dialog(
-      insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxWidth: 920,
-          maxHeight: MediaQuery.sizeOf(context).height * 0.88,
-        ),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text(I18n.copy.tr, style: theme.textTheme.titleMedium),
-              const SizedBox(height: 12),
-              Expanded(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    border: Border.all(color: theme.colorScheme.outlineVariant),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Scrollbar(
-                    controller: _scrollController,
-                    thumbVisibility: true,
-                    child: SingleChildScrollView(
-                      controller: _scrollController,
-                      padding: const EdgeInsets.all(12),
-                      child: SelectableText(
-                        widget.text,
-                        onSelectionChanged: _handleSelectionChanged,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                          height: 1.4,
-                        ),
-                        selectionColor: selectionColor,
-                      ),
-                    ),
-                  ),
+    return OasDialog(
+      title: I18n.copy.tr,
+      icon: Icons.content_copy_rounded,
+      width: 860,
+      scrollable: false,
+      content: SizedBox(
+        height: (MediaQuery.sizeOf(context).height * 0.62).clamp(240.0, 560.0),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: tokens.canvasBackground,
+            border: Border.all(color: tokens.borderColor),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Scrollbar(
+            controller: _scrollController,
+            thumbVisibility: true,
+            child: SingleChildScrollView(
+              controller: _scrollController,
+              padding: const EdgeInsets.all(12),
+              child: SelectableText(
+                widget.text,
+                onSelectionChanged: _handleSelectionChanged,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                  height: 1.4,
                 ),
+                selectionColor: selectionColor,
               ),
-              const SizedBox(height: 12),
-              Row(
-                mainAxisAlignment: MainAxisAlignment.end,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: Text(I18n.cancel.tr),
-                  ),
-                  const SizedBox(width: 8),
-                  FilledButton.icon(
-                    onPressed: _copySelectionOrAll,
-                    icon: const Icon(Icons.content_copy_rounded),
-                    label: Text(I18n.copy.tr),
-                  ),
-                ],
-              ),
-            ],
+            ),
           ),
         ),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(I18n.cancel.tr),
+        ),
+        FilledButton.icon(
+          onPressed: _copySelectionOrAll,
+          icon: const Icon(Icons.content_copy_rounded),
+          label: Text(I18n.copy.tr),
+        ),
+      ],
     );
   }
 

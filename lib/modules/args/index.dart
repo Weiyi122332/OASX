@@ -21,6 +21,7 @@ import 'package:oasx/service/theme_service.dart';
 import 'package:oasx/service/websocket_service.dart';
 import 'package:oasx/utils/platform_utils.dart';
 import 'package:styled_widget/styled_widget.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
 import '../../translation/i18n_content.dart';
 
@@ -55,7 +56,7 @@ typedef SaveArgumentCallback =
       dynamic value,
     );
 
-class Args extends StatelessWidget {
+class Args extends StatefulWidget {
   const Args({
     Key? key,
     this.scriptName,
@@ -63,6 +64,7 @@ class Args extends StatelessWidget {
     this.groupDraggable = true,
     this.stagingMode = false,
     this.lockImmediateScheduling = false,
+    this.showSectionToc = false,
     this.activeDragPayload,
     this.groupDragPayloadBuilder,
     this.onGroupDragStarted,
@@ -76,6 +78,7 @@ class Args extends StatelessWidget {
   final bool groupDraggable;
   final bool stagingMode;
   final bool lockImmediateScheduling;
+  final bool showSectionToc;
   final ConfigDragPayload? activeDragPayload;
   final ConfigDragPayload Function(String groupName)? groupDragPayloadBuilder;
   final ValueChanged<ConfigDragPayload>? onGroupDragStarted;
@@ -84,50 +87,129 @@ class Args extends StatelessWidget {
   final Future<void> Function()? onCancel;
 
   @override
+  State<Args> createState() => _ArgsState();
+}
+
+class _ArgsState extends State<Args> {
+  final ScrollController _scrollController = ScrollController();
+  final Map<String, GlobalKey> _panelKeys = <String, GlobalKey>{};
+  String? _selectedPanelId;
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  GlobalKey _keyForPanel(String id) {
+    return _panelKeys.putIfAbsent(id, () => GlobalKey());
+  }
+
+  Future<void> _scrollToPanel(String panelId) async {
+    setState(() => _selectedPanelId = panelId);
+    final ctx = _panelKeys[panelId]?.currentContext;
+    if (ctx == null) {
+      return;
+    }
+    await Scrollable.ensureVisible(
+      ctx,
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      alignment: 0.02,
+    );
+  }
+
+  int _dirtyCountForPanel(ArgsController controller, _SettingsPanel panel) {
+    var count = 0;
+    for (final group in panel.groups) {
+      for (final name in group.names) {
+        if (controller.isFieldDirty(group.name, name)) {
+          count++;
+        }
+      }
+    }
+    for (final variant in panel.variants) {
+      count += _dirtyCountForPanel(controller, variant);
+    }
+    return count;
+  }
+
+  @override
   Widget build(BuildContext context) {
     return GetX<ArgsController>(
       builder: (controller) {
-        final selectedScript = (scriptName ?? Get.parameters['script'] ?? '')
+        final selectedScript =
+            (widget.scriptName ?? Get.parameters['script'] ?? '').trim();
+        final selectedTask = (widget.taskName ?? Get.parameters['task'] ?? '')
             .trim();
-        final selectedTask = (taskName ?? Get.parameters['task'] ?? '').trim();
         final groupNames = controller.groupsName.value;
         final panels = _settingsPanels(controller.groupsData.value, groupNames);
-        final content = SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
+        controller.dirtyFieldKeys.length;
+        final dirtyCounts = <String, int>{
+          for (final panel in panels)
+            panel.id: _dirtyCountForPanel(controller, panel),
+        };
+        final tokens = context.oasTokens;
+        final activePanelId =
+            _selectedPanelId != null &&
+                panels.any((p) => p.id == _selectedPanelId)
+            ? _selectedPanelId!
+            : (panels.isNotEmpty ? panels.first.id : '');
+
+        final listScroll = SingleChildScrollView(
+          controller: _scrollController,
+          padding: const EdgeInsets.fromLTRB(0, 0, 2, 10),
           child: ExpansionTileGroup(
-            spaceBetweenItem: 10,
+            spaceBetweenItem: tokens.sectionGap,
             children: panels.map((panel) {
               final singleGroup = panel.groups.length == 1
                   ? panel.groups.single.name
                   : null;
+              final groupIcon = _groupIconFor(panel.id, panel.title);
               return ExpansionTileItem(
                 key: ValueKey<String>(
                   'args-group-$selectedScript-$selectedTask-${panel.id}',
                 ),
                 initiallyExpanded: true,
                 decoration: BoxDecoration(
-                  color: Theme.of(context).cardTheme.color,
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                    color: Theme.of(context).colorScheme.outlineVariant,
-                  ),
+                  color: tokens.cardBackground,
+                  borderRadius: BorderRadius.circular(tokens.cardRadius),
+                  border: Border.all(color: tokens.borderColor),
                 ),
-                title: Row(
-                  children: [
-                    if (groupDraggable && singleGroup != null)
-                      _buildGroupDragHandle(
-                        context,
-                        selectedScript,
-                        selectedTask,
-                        singleGroup,
+                title: Container(
+                  key: _keyForPanel(panel.id),
+                  child: Row(
+                    children: [
+                      if (widget.groupDraggable && singleGroup != null)
+                        _buildGroupDragHandle(
+                          context,
+                          selectedScript,
+                          selectedTask,
+                          singleGroup,
+                        ),
+                      Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          color: tokens.softAccent,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Icon(
+                          groupIcon,
+                          size: 16,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
                       ),
-                    Flexible(
-                      child: Text(
-                        panel.title,
-                        style: Theme.of(context).textTheme.titleMedium,
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: Text(
+                          panel.title,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 children: panel.variants.isEmpty
                     ? _panelFields(
@@ -158,7 +240,36 @@ class Args extends StatelessWidget {
             }).toList(),
           ),
         );
-        if (!stagingMode) {
+
+        final content = LayoutBuilder(
+          builder: (context, constraints) {
+            final showToc =
+                widget.showSectionToc &&
+                panels.length > 1 &&
+                constraints.maxWidth >= 820;
+            if (!showToc) {
+              return listScroll;
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: listScroll),
+                const SizedBox(width: 10),
+                SizedBox(
+                  width: 196,
+                  child: _ArgsSectionToc(
+                    panels: panels,
+                    activePanelId: activePanelId,
+                    dirtyCountFor: (panel) => dirtyCounts[panel.id] ?? 0,
+                    onSelectPanel: _scrollToPanel,
+                  ),
+                ),
+              ],
+            );
+          },
+        );
+
+        if (!widget.stagingMode) {
           return content;
         }
         Future<void> triggerSave() async {
@@ -191,7 +302,7 @@ class Args extends StatelessWidget {
               ArgsDraftBar(
                 scriptName: selectedScript,
                 taskName: selectedTask,
-                onCancel: onCancel,
+                onCancel: widget.onCancel,
               ),
             ],
           ),
@@ -208,7 +319,7 @@ class Args extends StatelessWidget {
     required bool showGroupHandles,
   }) => [
     for (final group in panel.groups) ...[
-      if (groupDraggable && showGroupHandles)
+      if (widget.groupDraggable && showGroupHandles)
         Align(
           alignment: Alignment.centerLeft,
           child: _buildGroupDragHandle(
@@ -232,33 +343,56 @@ class Args extends StatelessWidget {
     required String selectedTask,
   }) {
     final controller = Get.find<ArgsController>();
-    final setArgument = setArgumentOverride ?? controller.setArgument;
+    final setArgument = widget.setArgumentOverride ?? controller.setArgument;
     final groupName = group.name;
     final groupsModel = controller.groupsData.value[groupName]!;
-    final result = <Widget>[const Divider()];
+    final result = <Widget>[const Divider(height: 1)];
     for (int i = 0; i < groupsModel.members.length; i++) {
       final member = groupsModel.members[i] as ArgumentModel;
       if (!group.names.contains(member.title)) {
         continue;
+      }
+      if (result.length > 1) {
+        result.add(const Divider(height: 1, indent: 12, endIndent: 12));
       }
       result.add(
         ArgumentView(
           key: ValueKey<String>(
             'args-$selectedScript-$selectedTask-$groupName-${member.title}',
           ),
-          scriptName: scriptName,
-          taskName: taskName,
+          scriptName: widget.scriptName,
+          taskName: widget.taskName,
           setArgument: setArgument,
           getGroupName: groupsModel.getGroupName,
           displayTitle: group.labels[member.title] == null
               ? null
               : _settingsText(group.labels[member.title], member.displayTitle),
-          lockImmediateScheduling: lockImmediateScheduling,
+          lockImmediateScheduling: widget.lockImmediateScheduling,
           index: i,
         ),
       );
     }
     return result;
+  }
+
+  IconData _groupIconFor(String panelId, String title) {
+    final raw = '${panelId.toLowerCase()} ${title.toLowerCase()}';
+    if (raw.contains('scheduler') || raw.contains('调度')) {
+      return Icons.schedule_rounded;
+    }
+    if (raw.contains('battle') || raw.contains('战斗')) {
+      return Icons.shield_outlined;
+    }
+    if (raw.contains('account') || raw.contains('账号')) {
+      return Icons.manage_accounts_outlined;
+    }
+    if (raw.contains('reward') || raw.contains('奖励') || raw.contains('gift')) {
+      return Icons.card_giftcard_outlined;
+    }
+    if (raw.contains('switch') || raw.contains('切换')) {
+      return Icons.swap_horiz_rounded;
+    }
+    return Icons.tune_rounded;
   }
 
   Widget _buildGroupDragHandle(
@@ -267,18 +401,158 @@ class Args extends StatelessWidget {
     String selectedTask,
     String groupName,
   ) {
-    final payload = groupDragPayloadBuilder?.call(groupName);
+    final payload = widget.groupDragPayloadBuilder?.call(groupName);
     if (payload == null) {
       return const Icon(Icons.drag_indicator_outlined);
     }
     return Draggable<ConfigDragPayload>(
       data: payload,
       feedback: DragCopyFeedback(label: payload.displayLabel),
-      onDragStarted: () => onGroupDragStarted?.call(payload),
-      onDragCompleted: () => onGroupDragEnded?.call(),
-      onDraggableCanceled: (_, __) => onGroupDragEnded?.call(),
-      onDragEnd: (_) => onGroupDragEnded?.call(),
+      onDragStarted: () => widget.onGroupDragStarted?.call(payload),
+      onDragCompleted: () => widget.onGroupDragEnded?.call(),
+      onDraggableCanceled: (_, __) => widget.onGroupDragEnded?.call(),
+      onDragEnd: (_) => widget.onGroupDragEnded?.call(),
       child: const Icon(Icons.drag_indicator_outlined),
+    );
+  }
+}
+
+class _ArgsSectionToc extends StatelessWidget {
+  const _ArgsSectionToc({
+    required this.panels,
+    required this.activePanelId,
+    required this.dirtyCountFor,
+    required this.onSelectPanel,
+  });
+
+  final List<_SettingsPanel> panels;
+  final String activePanelId;
+  final int Function(_SettingsPanel panel) dirtyCountFor;
+  final Future<void> Function(String panelId) onSelectPanel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OasCard(
+          enableGlass: true,
+          padding: const EdgeInsets.all(10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+                child: Text(
+                  I18n.argsSectionTocTitle.tr,
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: colors.onSurfaceVariant,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              for (final panel in panels) ...[
+                _TocEntryButton(
+                  title: panel.title,
+                  selected: panel.id == activePanelId,
+                  dirtyCount: dirtyCountFor(panel),
+                  onTap: () => onSelectPanel(panel.id),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+        OasCard(
+          enableGlass: true,
+          padding: const EdgeInsets.all(10),
+          child: Text(
+            I18n.argsShortcutsTip.tr,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: colors.onSurfaceVariant,
+              height: 1.5,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TocEntryButton extends StatelessWidget {
+  const _TocEntryButton({
+    required this.title,
+    required this.selected,
+    required this.dirtyCount,
+    required this.onTap,
+  });
+
+  final String title;
+  final bool selected;
+  final int dirtyCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final tokens = context.oasTokens;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 2),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+          decoration: BoxDecoration(
+            color: selected ? tokens.softAccent : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            border: selected
+                ? Border(left: BorderSide(color: colors.primary, width: 2.5))
+                : null,
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: selected ? colors.primary : colors.onSurfaceVariant,
+                    fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                  ),
+                ),
+              ),
+              if (dirtyCount > 0) ...[
+                const SizedBox(width: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 5,
+                    vertical: 1,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tokens.softAccent,
+                    borderRadius: BorderRadius.circular(tokens.pillRadius),
+                  ),
+                  child: Text(
+                    '$dirtyCount',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      fontSize: 10,
+                      color: colors.primary,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -303,19 +577,18 @@ class ArgsDraftBar extends StatelessWidget {
       final scopeCount = controller.scopeScriptCount.value;
       final pendingCount = dirtyCount * scopeCount;
       final colors = Theme.of(context).colorScheme;
+      final tokens = context.oasTokens;
       final hasPending = dirtyCount > 0;
       return AnimatedContainer(
         duration: const Duration(milliseconds: 160),
+        margin: const EdgeInsets.only(top: 8),
         decoration: BoxDecoration(
-          color: hasPending
-              ? colors.surfaceContainerHigh
-              : colors.surfaceContainerLow,
-          border: Border(
-            top: BorderSide(
-              color: hasPending
-                  ? colors.primary.withValues(alpha: 0.35)
-                  : colors.outlineVariant.withValues(alpha: 0.7),
-            ),
+          color: hasPending ? tokens.softAccent : tokens.cardBackground,
+          borderRadius: BorderRadius.circular(tokens.cardRadius),
+          border: Border.all(
+            color: hasPending
+                ? colors.primary.withValues(alpha: 0.45)
+                : tokens.borderColor,
           ),
         ),
         child: Row(

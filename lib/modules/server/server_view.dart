@@ -9,6 +9,7 @@ import 'package:oasx/modules/log/log_widget.dart';
 import 'package:oasx/modules/server/controllers/server_controller.dart';
 import 'package:oasx/modules/server/widgets/deploy_section_panel.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
 class ServerView extends StatelessWidget {
   const ServerView({super.key});
@@ -40,7 +41,7 @@ class ServerView extends StatelessWidget {
                   title: I18n.setupLog.tr,
                 ).constrained(height: constraints.maxHeight - 200),
               ],
-            ).padding(right: 10, left: 10),
+            ).padding(all: 10),
           );
         },
       ),
@@ -82,15 +83,14 @@ class ServerView extends StatelessWidget {
       ].toRow();
     });
 
+    final tokens = context.oasTokens;
     return ExpansionTileItem(
       initiallyExpanded: false,
       isHasTopBorder: false,
       isHasBottomBorder: false,
-      collapsedBackgroundColor: Theme.of(context)
-          .colorScheme
-          .secondaryContainer
-          .withValues(alpha: 0.24),
-      borderRadius: const BorderRadius.all(Radius.circular(10)),
+      backgroundColor: tokens.cardBackground,
+      collapsedBackgroundColor: tokens.softAccent.withValues(alpha: 0.65),
+      borderRadius: BorderRadius.all(Radius.circular(tokens.cardRadius)),
       title: pass,
       children: [
         path,

@@ -3,27 +3,33 @@ import 'package:get/get.dart';
 import 'package:oasx/modules/common/widgets/workbench_select.dart';
 import 'package:oasx/modules/home/controllers/statistics_controller.dart';
 import 'package:oasx/modules/home/models/script_statistics_models.dart';
+import 'package:oasx/modules/home/widgets/overview_insight_strip.dart';
 import 'package:oasx/modules/home/widgets/statistics_detail_section.dart';
 import 'package:oasx/modules/home/widgets/statistics_formatters.dart';
 import 'package:oasx/modules/home/widgets/statistics_history_chart.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_ui.dart';
 
-const _kStatisticsPanelHorizontalPadding = 12.0;
-const _kStatisticsPanelSectionSpacing = 12.0;
 const _kStatisticsSummarySpacing = 8.0;
 const _kStatisticsVisibleItems = 4;
 
 /// Main statistics tab content for the active script.
 class ScriptStatisticsPanel extends StatelessWidget {
-  /// Creates the statistics panel.
-  const ScriptStatisticsPanel({super.key});
+  const ScriptStatisticsPanel({
+    super.key,
+    this.scriptName = '',
+    this.onOpenResources,
+  });
 
-  /// Controller that owns statistics state.
+  final String scriptName;
+  final VoidCallback? onOpenResources;
+
   HomeStatisticsController get controller =>
       Get.find<HomeStatisticsController>();
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.oasTokens;
     return Obx(() {
       final statistics = controller.statistics.value;
       final availableDates = controller.availableDateKeys.toList(
@@ -39,13 +45,9 @@ class ScriptStatisticsPanel extends StatelessWidget {
       final entries = controller.historyTaskEntries;
       final detailRuns = controller.selectedHistoryDetailRuns;
       final canSortByTime = controller.canSortByTime;
+
       return ListView(
-        padding: const EdgeInsets.fromLTRB(
-          _kStatisticsPanelHorizontalPadding,
-          _kStatisticsPanelSectionSpacing,
-          _kStatisticsPanelHorizontalPadding,
-          _kStatisticsPanelSectionSpacing,
-        ),
+        padding: const EdgeInsets.only(bottom: 8),
         children: [
           _HeaderSection(
             statistics: statistics,
@@ -53,18 +55,21 @@ class ScriptStatisticsPanel extends StatelessWidget {
             controller: controller,
             canSortByTime: canSortByTime,
           ),
-          const SizedBox(height: _kStatisticsPanelSectionSpacing),
+          SizedBox(height: tokens.sectionGap),
+          _StatsMetricGrid(statistics: statistics),
+          SizedBox(height: tokens.sectionGap),
           _ChartCard(
             controller: controller,
             entries: entries,
             detailRuns: detailRuns,
+            scriptName: scriptName,
+            onOpenResources: onOpenResources,
           ),
         ],
       );
     });
   }
 
-  /// Returns the placeholder title for the current controller state.
   String _placeholderLabel() {
     if (controller.datesLoading.value || controller.statisticsLoading.value) {
       return I18n.homeStatsLoadingMessage.tr;
@@ -89,7 +94,6 @@ class ScriptStatisticsPanel extends StatelessWidget {
         : I18n.error.tr;
   }
 
-  /// Returns whether the placeholder should show a loading indicator.
   bool _placeholderIsLoading() {
     if (controller.datesLoading.value || controller.statisticsLoading.value) {
       return true;
@@ -98,6 +102,157 @@ class ScriptStatisticsPanel extends StatelessWidget {
         controller.connectionState.value !=
             ScriptStatisticsConnectionState.error &&
         controller.availableDateKeys.isNotEmpty;
+  }
+}
+
+class _StatsMetricGrid extends StatelessWidget {
+  const _StatsMetricGrid({required this.statistics});
+
+  final ScriptStatisticsDay statistics;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = Theme.of(context).colorScheme;
+    final tokens = context.oasTokens;
+    final items = [
+      (
+        label: I18n.homeStatsTaskTotalDuration.tr,
+        value: formatStatisticsDuration(statistics.totalTaskDurationSeconds),
+        sub:
+            '${I18n.homeStatsOnlineDuration.tr} ${formatStatisticsDuration(statistics.totalRuntimeSeconds)}',
+        subTooltip:
+            '${I18n.homeStatsOnlineDuration.tr}: ${formatStatisticsDuration(statistics.totalRuntimeSeconds)}',
+        icon: Icons.timer_outlined,
+        color: colors.primary,
+        softBg: tokens.softAccent,
+      ),
+      (
+        label: I18n.homeStatsSummaryRunTaskCount.tr,
+        value: '${statistics.taskCount}',
+        sub: '',
+        subTooltip: '',
+        icon: Icons.task_alt_rounded,
+        color: tokens.runningColor,
+        softBg: tokens.runningSoft,
+      ),
+      (
+        label: I18n.homeStatsRunCount.tr,
+        value: '${statistics.totalTaskRunCount}',
+        sub: '',
+        subTooltip: '',
+        icon: Icons.repeat_rounded,
+        color: tokens.infoColor,
+        softBg: tokens.infoSoft,
+      ),
+      (
+        label: I18n.homeStatsSummaryTotalBattleCount.tr,
+        value: '${statistics.totalBattleCount}',
+        sub: '',
+        subTooltip: '',
+        icon: Icons.shield_outlined,
+        color: tokens.warningColor,
+        softBg: tokens.warningSoft,
+      ),
+    ];
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final columns = constraints.maxWidth >= 680
+            ? 4
+            : constraints.maxWidth >= 360
+            ? 2
+            : 1;
+        const spacing = 10.0;
+        final cardWidth =
+            (constraints.maxWidth - spacing * (columns - 1)) / columns;
+        return Wrap(
+          spacing: spacing,
+          runSpacing: spacing,
+          children: [
+            for (final item in items)
+              SizedBox(
+                width: cardWidth,
+                child: OasCard(
+                  enableGlass: true,
+                  padding: const EdgeInsets.all(14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 26,
+                            height: 26,
+                            decoration: BoxDecoration(
+                              color: item.softBg,
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(item.icon, size: 15, color: item.color),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              item.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(color: colors.onSurfaceVariant),
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 10),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Flexible(
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Text(
+                                item.value,
+                                style: Theme.of(context).textTheme.titleLarge
+                                    ?.copyWith(
+                                      fontWeight: FontWeight.w800,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                              ),
+                            ),
+                          ),
+                          if (item.sub.isNotEmpty) ...[
+                            const SizedBox(width: 8),
+                            Flexible(
+                              child: Tooltip(
+                                message: item.subTooltip,
+                                child: Padding(
+                                  padding: const EdgeInsets.only(bottom: 2),
+                                  child: Text(
+                                    item.sub,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .labelSmall
+                                        ?.copyWith(
+                                          color: colors.onSurfaceVariant,
+                                        ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+    );
   }
 }
 
@@ -116,17 +271,9 @@ class _HeaderSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.only(bottom: _kStatisticsPanelSectionSpacing),
-      decoration: BoxDecoration(
-        border: Border(
-          bottom: BorderSide(
-            color: Theme.of(
-              context,
-            ).colorScheme.outlineVariant.withValues(alpha: 0.45),
-          ),
-        ),
-      ),
+    return OasCard(
+      enableGlass: true,
+      padding: const EdgeInsets.all(14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -135,7 +282,7 @@ class _HeaderSection extends StatelessWidget {
             availableDateKeys: availableDateKeys,
             controller: controller,
           ),
-          const SizedBox(height: _kStatisticsPanelSectionSpacing),
+          const SizedBox(height: 10),
           _HeaderFiltersRow(
             controller: controller,
             canSortByTime: canSortByTime,
@@ -163,36 +310,22 @@ class _HeaderTopRow extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _StatusIcon(controller: controller),
-                const SizedBox(width: _kStatisticsSummarySpacing),
-                Flexible(
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 185),
-                    child: _HistoryDateDropdown(
-                      values: availableDateKeys,
-                      selectedValue: controller.selectedDateKey.value,
-                      onChanged: controller.selectHistoryDate,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+          child: OasSectionHeader(
+            title: I18n.homeStatsTab.tr,
+            icon: Icons.bar_chart_rounded,
           ),
         ),
+        _StatusIcon(controller: controller),
         const SizedBox(width: _kStatisticsSummarySpacing),
-        Text(
-          formatStatisticsDuration(statistics.totalRuntimeSeconds),
-          textAlign: TextAlign.end,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: Theme.of(
-            context,
-          ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+        Flexible(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 185),
+            child: _HistoryDateDropdown(
+              values: availableDateKeys,
+              selectedValue: controller.selectedDateKey.value,
+              onChanged: controller.selectHistoryDate,
+            ),
+          ),
         ),
       ],
     );
@@ -216,19 +349,19 @@ class _HeaderFiltersRow extends StatelessWidget {
       final descending = controller.historySortDescending.value;
       return LayoutBuilder(
         builder: (context, constraints) {
-          final width = constraints.maxWidth.clamp(0.0, 500.0).toDouble();
+          final width = constraints.maxWidth.clamp(0.0, 540.0).toDouble();
           final inline = width >= MediaQuery.textScalerOf(context).scale(310);
           const spacing = _kStatisticsSummarySpacing;
           final sortWidth = inline
-              ? (width - 48 - 2 * spacing) * 0.42
-              : (width - 48 - spacing).clamp(0.0, width).toDouble();
+              ? (width - 44 - 2 * spacing) * 0.42
+              : (width - 44 - spacing).clamp(0.0, width).toDouble();
           return Wrap(
             spacing: spacing,
             runSpacing: spacing,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               SizedBox(
-                width: inline ? width - sortWidth - 48 - 2 * spacing : width,
+                width: inline ? width - sortWidth - 44 - 2 * spacing : width,
                 child: _MetricDropdown(
                   value: metric,
                   onChanged: controller.selectHistoryMetric,
@@ -243,8 +376,8 @@ class _HeaderFiltersRow extends StatelessWidget {
                 ),
               ),
               SizedBox.square(
-                dimension: 48,
-                child: IconButton(
+                dimension: 44,
+                child: IconButton.outlined(
                   tooltip: descending
                       ? I18n.homeStatsSortAscending.tr
                       : I18n.homeStatsSortDescending.tr,
@@ -253,6 +386,7 @@ class _HeaderFiltersRow extends StatelessWidget {
                     descending
                         ? Icons.arrow_downward_rounded
                         : Icons.arrow_upward_rounded,
+                    size: 18,
                   ),
                 ),
               ),
@@ -271,28 +405,40 @@ class _StatusIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.oasTokens;
+    final colors = Theme.of(context).colorScheme;
+    Color tone;
+    Color bg;
+    if (controller.lastErrorMessage.value.isNotEmpty ||
+        controller.connectionState.value ==
+            ScriptStatisticsConnectionState.error) {
+      tone = tokens.errorColor;
+      bg = tokens.errorSoft;
+    } else if (controller.isTodaySelected &&
+        controller.connectionState.value ==
+            ScriptStatisticsConnectionState.connected) {
+      tone = tokens.runningColor;
+      bg = tokens.runningSoft;
+    } else {
+      tone = colors.primary;
+      bg = tokens.softAccent;
+    }
     return Tooltip(
       message: _statusLabel(),
       child: Container(
         width: 34,
         height: 34,
         decoration: BoxDecoration(
-          color: _statusTone(context).withValues(alpha: 0.12),
+          color: bg,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: _statusTone(context).withValues(alpha: 0.3),
-          ),
         ),
-        child: Icon(_statusIcon(), size: 18, color: _statusTone(context)),
+        child: Icon(_statusIcon(), size: 17, color: tone),
       ),
     );
   }
 
   String _statusLabel() {
-    if (controller.datesLoading.value) {
-      return I18n.homeStatsLoadingMessage.tr;
-    }
-    if (controller.statisticsLoading.value) {
+    if (controller.datesLoading.value || controller.statisticsLoading.value) {
       return I18n.homeStatsLoadingMessage.tr;
     }
     if (!controller.isTodaySelected) {
@@ -301,12 +447,10 @@ class _StatusIcon extends StatelessWidget {
           : I18n.homeStatsStreamError.tr;
     }
     return switch (controller.connectionState.value) {
-      ScriptStatisticsConnectionState.connecting => '',
-      ScriptStatisticsConnectionState.connected => '',
       ScriptStatisticsConnectionState.reconnecting =>
         I18n.homeStatsReconnecting.tr,
       ScriptStatisticsConnectionState.error => I18n.homeStatsStreamError.tr,
-      ScriptStatisticsConnectionState.idle => '',
+      _ => '',
     };
   }
 
@@ -327,21 +471,6 @@ class _StatusIcon extends StatelessWidget {
       _ => Icons.hourglass_top_rounded,
     };
   }
-
-  Color _statusTone(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    if (controller.lastErrorMessage.value.isNotEmpty ||
-        controller.connectionState.value ==
-            ScriptStatisticsConnectionState.error) {
-      return scheme.error;
-    }
-    if (controller.isTodaySelected &&
-        controller.connectionState.value ==
-            ScriptStatisticsConnectionState.connected) {
-      return Colors.teal;
-    }
-    return scheme.primary;
-  }
 }
 
 class _ChartCard extends StatelessWidget {
@@ -349,57 +478,137 @@ class _ChartCard extends StatelessWidget {
     required this.controller,
     required this.entries,
     required this.detailRuns,
+    required this.scriptName,
+    this.onOpenResources,
   });
 
   final HomeStatisticsController controller;
   final List<MapEntry<String, ScriptTaskStatistics>> entries;
   final List<ScriptTaskRunRecord> detailRuns;
+  final String scriptName;
+  final VoidCallback? onOpenResources;
 
   @override
   Widget build(BuildContext context) {
+    final tokens = context.oasTokens;
     return Obx(() {
       final loading = controller.historyChartLoading.value;
-      return Card(
-        child: Padding(
-          padding: const EdgeInsets.all(12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (entries.isEmpty)
-                Center(child: Text(I18n.homeStatsChartEmpty.tr))
-              else ...[
-                if (loading) ...[
-                  const Center(
-                    child: Padding(
-                      padding: EdgeInsets.only(bottom: 12),
-                      child: CircularProgressIndicator(strokeWidth: 2.4),
-                    ),
-                  ),
-                ],
-                Opacity(
-                  opacity: loading ? 0.32 : 1,
-                  child: IgnorePointer(
-                    ignoring: loading,
-                    child: ScriptStatisticsHistoryChart(
-                      entries: entries,
-                      metric: controller.historyMetric.value,
-                      focusedTaskName: controller.selectedTaskName.value,
-                      onSelectTask: controller.selectHistoryTask,
-                      flashingTaskName: controller.latestUpdatedTaskName.value,
-                      flashToken: controller.latestUpdatedTaskPulse.value,
-                      highlightRealtimeTask: controller.isTodaySelected,
-                    ),
+      final chartCard = OasCard(
+        enableGlass: true,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            OasSectionHeader(
+              title: I18n.homeStatsHistoryChartTitle.tr,
+              icon: Icons.insights_rounded,
+            ),
+            const SizedBox(height: 12),
+            if (entries.isEmpty)
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
+                child: Center(child: Text(I18n.homeStatsChartEmpty.tr)),
+              )
+            else ...[
+              if (loading)
+                const Center(
+                  child: Padding(
+                    padding: EdgeInsets.only(bottom: 12),
+                    child: CircularProgressIndicator(strokeWidth: 2.4),
                   ),
                 ),
-              ],
-              const SizedBox(height: 14),
-              ScriptStatisticsDetailSection(
-                taskName: controller.selectedTaskName.value,
-                runs: detailRuns,
+              Opacity(
+                opacity: loading ? 0.32 : 1,
+                child: IgnorePointer(
+                  ignoring: loading,
+                  child: ScriptStatisticsHistoryChart(
+                    entries: entries,
+                    metric: controller.historyMetric.value,
+                    focusedTaskName: controller.selectedTaskName.value,
+                    onSelectTask: controller.selectHistoryTask,
+                    flashingTaskName: controller.latestUpdatedTaskName.value,
+                    flashToken: controller.latestUpdatedTaskPulse.value,
+                    highlightRealtimeTask: controller.isTodaySelected,
+                  ),
+                ),
               ),
             ],
-          ),
+          ],
         ),
+      );
+
+      final detailCard = OasCard(
+        enableGlass: true,
+        child: ScriptStatisticsDetailSection(
+          taskName: controller.selectedTaskName.value,
+          runs: detailRuns,
+        ),
+      );
+
+      final resourceCard = scriptName.trim().isEmpty
+          ? null
+          : OasCard(
+              enableGlass: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  OasSectionHeader(
+                    title: I18n.homeResourceSnapshotTitle.tr,
+                    icon: Icons.inventory_2_outlined,
+                    trailing: onOpenResources == null
+                        ? null
+                        : TextButton(
+                            onPressed: onOpenResources,
+                            child: Text(I18n.homeOpenFullResources.tr),
+                          ),
+                  ),
+                  const SizedBox(height: 10),
+                  ResourceSnapshotStrip(
+                    scriptName: scriptName,
+                    compactStrip: false,
+                    onTap: onOpenResources,
+                  ),
+                ],
+              ),
+            );
+
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final wide = constraints.maxWidth >= 900;
+          if (!wide) {
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                chartCard,
+                SizedBox(height: tokens.sectionGap),
+                detailCard,
+                if (resourceCard != null) ...[
+                  SizedBox(height: tokens.sectionGap),
+                  resourceCard,
+                ],
+              ],
+            );
+          }
+          return Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(flex: 14, child: chartCard),
+              SizedBox(width: tokens.sectionGap),
+              Expanded(
+                flex: 10,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    detailCard,
+                    if (resourceCard != null) ...[
+                      SizedBox(height: tokens.sectionGap),
+                      resourceCard,
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          );
+        },
       );
     });
   }
@@ -422,7 +631,6 @@ class _MetricDropdown extends StatelessWidget {
     );
   }
 
-  /// Resolves the dropdown label for one metric.
   String _labelForMetric(ScriptStatisticsChartMetric metric) {
     return switch (metric) {
       ScriptStatisticsChartMetric.totalDuration =>
@@ -505,33 +713,38 @@ class _StatisticsPlaceholder extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (loading) ...[
-              const SizedBox(
-                width: 28,
-                height: 28,
-                child: CircularProgressIndicator(strokeWidth: 2.6),
-              ),
-              const SizedBox(height: 14),
-            ],
-            Text(
-              label,
-              style: Theme.of(context).textTheme.titleMedium,
-              textAlign: TextAlign.center,
-            ),
-            if (message.trim().isNotEmpty) ...[
-              const SizedBox(height: 8),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: OasCard(
+          padding: const EdgeInsets.all(24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (loading) ...[
+                const SizedBox(
+                  width: 28,
+                  height: 28,
+                  child: CircularProgressIndicator(strokeWidth: 2.6),
+                ),
+                const SizedBox(height: 14),
+              ],
               Text(
-                message,
+                label,
+                style: Theme.of(context).textTheme.titleMedium,
                 textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyMedium,
               ),
+              if (message.trim().isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  message,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
