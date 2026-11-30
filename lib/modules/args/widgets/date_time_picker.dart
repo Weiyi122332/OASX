@@ -88,112 +88,130 @@ class DateTimePickerBaseState extends State<DateTimePickerBase> {
         widget.hoverStyle ??
         TextStyle(color: Theme.of(context).primaryColor, fontSize: 16);
     final notHoverStyle = widget.notHoverStyle ?? const TextStyle(fontSize: 16);
-    final baseHeight = (hoverStyle.fontSize ?? 16) * 1.2;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _isHover = true),
       onExit: (_) => setState(() => _isHover = false),
-      child: Text(widget.value, style: _isHover ? hoverStyle : notHoverStyle)
+      child: Text(
+            widget.value,
+            maxLines: 1,
+            softWrap: false,
+            style: _isHover ? hoverStyle : notHoverStyle,
+          )
           .scale(
             all: _isHover ? 1.1 : 1.0,
             alignment: Alignment.centerLeft,
             animate: true,
           )
           .animate(const Duration(milliseconds: 120), Curves.easeOut)
-          .constrained(height: baseHeight)
           .gestures(onTap: () => showPicker(context, widget.value)),
     );
   }
 
-  PickerStyle pickerStyle(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    Widget action(String label, Color color) => Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Text(
-        label,
-        style: Theme.of(context).textTheme.labelLarge?.copyWith(color: color),
-      ),
-    );
-    return PickerStyle(
-      backgroundColor: colors.surface,
-      textColor: colors.onSurface,
-      headDecoration: BoxDecoration(
-        color: colors.surface,
-        border: Border(bottom: BorderSide(color: colors.outlineVariant)),
-      ),
-      cancelButton: action(I18n.cancel.tr, colors.onSurfaceVariant),
-      commitButton: action(I18n.confirm.tr, colors.primary),
-      itemOverlay: DecoratedBox(
-        decoration: BoxDecoration(
-          color: colors.primary.withValues(alpha: 0.09),
-          borderRadius: BorderRadius.circular(8),
-        ),
-      ),
-    );
-  }
+  PickerStyle pickerStyle(BuildContext context) =>
+      _oasDateTimePickerStyle(context);
 
-  void showPicker(context, dynamic value) {
-    final now = DateTime.now();
-    final minDate = DateTime(now.year - 1, 1, 1);
-    final maxDate = DateTime(now.year + 1, 12, 31, 23, 59, 59);
-    Pickers.showDatePicker(
+  void showPicker(BuildContext context, dynamic value) {
+    showOasDateTimePicker(
       context,
-      mode: DateMode.YMDHMS,
-      pickerStyle: pickerStyle(context),
-      suffix: Suffix(
-        years: I18n.year.tr,
-        month: I18n.month.tr,
-        days: I18n.day.tr,
-        hours: I18n.hour.tr,
-        minutes: I18n.minute.tr,
-        seconds: I18n.seconds.tr,
-      ),
-      minDate: PDuration.parse(minDate),
-      maxDate: PDuration.parse(maxDate),
-      selectDate: _clampSelectedDate(value, minDate, maxDate),
-      onConfirm: (p) => widget.onChange(_formatPickerValue(p)),
+      value: value is String ? value : '',
+      onConfirm: widget.onChange,
     );
   }
+}
 
-  PDuration _clampSelectedDate(
-    dynamic value,
-    DateTime minDate,
-    DateTime maxDate,
-  ) {
-    final parsed = _parsePickerValue(value) ?? DateTime.now();
-    final normalized = parsed.isBefore(minDate)
-        ? minDate
-        : parsed.isAfter(maxDate)
-        ? maxDate
-        : parsed;
-    return PDuration.parse(normalized);
-  }
+PickerStyle _oasDateTimePickerStyle(BuildContext context) {
+  final colors = Theme.of(context).colorScheme;
+  Widget action(String label, Color color) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    child: Text(
+      label,
+      style: Theme.of(context).textTheme.labelLarge?.copyWith(color: color),
+    ),
+  );
+  return PickerStyle(
+    backgroundColor: colors.surface,
+    textColor: colors.onSurface,
+    headDecoration: BoxDecoration(
+      color: colors.surface,
+      border: Border(bottom: BorderSide(color: colors.outlineVariant)),
+    ),
+    cancelButton: action(I18n.cancel.tr, colors.onSurfaceVariant),
+    commitButton: action(I18n.confirm.tr, colors.primary),
+    itemOverlay: DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.primary.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(8),
+      ),
+    ),
+  );
+}
 
-  DateTime? _parsePickerValue(dynamic value) {
-    if (value is! String) {
-      return null;
-    }
-    final normalized = value.trim();
-    if (normalized.isEmpty) {
-      return null;
-    }
-    return DateTime.tryParse(normalized.replaceFirst(' ', 'T'));
-  }
+void showOasDateTimePicker(
+  BuildContext context, {
+  required String value,
+  required ValueChanged<String> onConfirm,
+}) {
+  final now = DateTime.now();
+  final minDate = DateTime(now.year - 1, 1, 1);
+  final maxDate = DateTime(now.year + 1, 12, 31, 23, 59, 59);
+  Pickers.showDatePicker(
+    context,
+    mode: DateMode.YMDHMS,
+    pickerStyle: _oasDateTimePickerStyle(context),
+    suffix: Suffix(
+      years: I18n.year.tr,
+      month: I18n.month.tr,
+      days: I18n.day.tr,
+      hours: I18n.hour.tr,
+      minutes: I18n.minute.tr,
+      seconds: I18n.seconds.tr,
+    ),
+    minDate: PDuration.parse(minDate),
+    maxDate: PDuration.parse(maxDate),
+    selectDate: _clampSelectedDate(value, minDate, maxDate),
+    onConfirm: (p) => onConfirm(_formatPickerValue(p)),
+  );
+}
 
-  String _formatPickerValue(PDuration value) {
-    final year = value.year ?? 0;
-    final month = _twoDigits(value.month);
-    final day = _twoDigits(value.day);
-    final hour = _twoDigits(value.hour);
-    final minute = _twoDigits(value.minute);
-    final second = _twoDigits(value.second);
-    return '$year-$month-$day $hour:$minute:$second';
-  }
+PDuration _clampSelectedDate(
+  dynamic value,
+  DateTime minDate,
+  DateTime maxDate,
+) {
+  final parsed = _parsePickerValue(value) ?? DateTime.now();
+  final normalized = parsed.isBefore(minDate)
+      ? minDate
+      : parsed.isAfter(maxDate)
+      ? maxDate
+      : parsed;
+  return PDuration.parse(normalized);
+}
 
-  String _twoDigits(int? value) {
-    final normalized = value ?? 0;
-    return normalized < 10 ? '0$normalized' : '$normalized';
+DateTime? _parsePickerValue(dynamic value) {
+  if (value is! String) {
+    return null;
   }
+  final normalized = value.trim();
+  if (normalized.isEmpty) {
+    return null;
+  }
+  return DateTime.tryParse(normalized.replaceFirst(' ', 'T'));
+}
+
+String _formatPickerValue(PDuration value) {
+  final year = value.year ?? 0;
+  final month = _twoDigits(value.month);
+  final day = _twoDigits(value.day);
+  final hour = _twoDigits(value.hour);
+  final minute = _twoDigits(value.minute);
+  final second = _twoDigits(value.second);
+  return '$year-$month-$day $hour:$minute:$second';
+}
+
+String _twoDigits(int? value) {
+  final normalized = value ?? 0;
+  return normalized < 10 ? '0$normalized' : '$normalized';
 }
 
 class DateTimePicker extends DateTimePickerBase {

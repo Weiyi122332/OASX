@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:oasx/modules/common/widgets/compact_layout_scope.dart';
 import 'package:oasx/modules/common/widgets/workbench_select.dart';
 import 'package:oasx/modules/home/controllers/dashboard_controller.dart';
 import 'package:oasx/modules/home/models/config_model.dart';
@@ -32,6 +35,7 @@ class ActiveConfigPanel extends StatelessWidget {
     required this.onBulkQuickWait,
     this.onExpandRightSidebar,
     this.onBackToScripts,
+    this.showSinglePaneHeader = true,
   });
 
   final HomeDashboardController controller;
@@ -53,6 +57,7 @@ class ActiveConfigPanel extends StatelessWidget {
   final Future<void> Function() onBulkQuickWait;
   final VoidCallback? onExpandRightSidebar;
   final VoidCallback? onBackToScripts;
+  final bool showSinglePaneHeader;
 
   @override
   Widget build(BuildContext context) {
@@ -74,7 +79,7 @@ class ActiveConfigPanel extends StatelessWidget {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (isSinglePane) ...[
+          if (isSinglePane && showSinglePaneHeader) ...[
             _SinglePaneHeader(
               controller: controller,
               script: script,
@@ -326,6 +331,7 @@ class _CompactSchedulerHeaderCard extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final tokens = context.oasTokens;
+    final compact = CompactLayoutScope.maybeOf(context) ?? false;
 
     return Obx(() {
       final isRunning = script.state.value == ScriptState.running;
@@ -387,77 +393,100 @@ class _CompactSchedulerHeaderCard extends StatelessWidget {
                 onPressed: onOpenLogs,
                 icon: const Icon(Icons.terminal_rounded, size: 17),
               ),
-            PopupMenuButton<String>(
-              tooltip: I18n.homeMoreActions.tr,
-              padding: EdgeInsets.zero,
-              style: IconButton.styleFrom(
-                fixedSize: const Size(30, 30),
-                minimumSize: const Size(30, 30),
+            if (compact)
+              IconButton(
+                key: const ValueKey<String>('compact-scheduler-bulk'),
+                tooltip: I18n.homeMoreActions.tr,
+                onPressed: () => unawaited(
+                  _showBulkActionsSheet(
+                    context,
+                    isBulkIdle: isBulkIdle,
+                    hasBulkTasks: hasBulkTasks,
+                  ),
+                ),
+                icon: bulkMode != HomeBulkQuickScheduleMode.none
+                    ? const SizedBox.square(
+                        dimension: 15,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        Icons.bolt_rounded,
+                        size: 20,
+                        color: tokens.warningColor,
+                      ),
+              )
+            else
+              PopupMenuButton<String>(
+                tooltip: I18n.homeMoreActions.tr,
                 padding: EdgeInsets.zero,
-                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              ),
-              icon: bulkMode != HomeBulkQuickScheduleMode.none
-                  ? const SizedBox.square(
-                      dimension: 15,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : Icon(
-                      Icons.bolt_rounded,
-                      size: 18,
-                      color: tokens.warningColor,
+                style: IconButton.styleFrom(
+                  fixedSize: const Size(30, 30),
+                  minimumSize: const Size(30, 30),
+                  padding: EdgeInsets.zero,
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                ),
+                icon: bulkMode != HomeBulkQuickScheduleMode.none
+                    ? const SizedBox.square(
+                        dimension: 15,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Icon(
+                        Icons.bolt_rounded,
+                        size: 18,
+                        color: tokens.warningColor,
+                      ),
+                onSelected: (value) {
+                  switch (value) {
+                    case 'run_all':
+                      if (isBulkIdle && hasBulkTasks) {
+                        onBulkQuickRun();
+                      }
+                      break;
+                    case 'wait_all':
+                      if (isBulkIdle && hasBulkTasks) {
+                        onBulkQuickWait();
+                      }
+                      break;
+                    case 'export':
+                      onExportScript();
+                      break;
+                  }
+                },
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'run_all',
+                    enabled: isBulkIdle && hasBulkTasks,
+                    child: Row(
+                      children: [
+                        const Icon(Icons.flash_on_rounded, size: 17),
+                        const SizedBox(width: 8),
+                        Text(I18n.homeQuickRunAll.tr),
+                      ],
                     ),
-              onSelected: (value) {
-                switch (value) {
-                  case 'run_all':
-                    if (isBulkIdle && hasBulkTasks) {
-                      onBulkQuickRun();
-                    }
-                    break;
-                  case 'wait_all':
-                    if (isBulkIdle && hasBulkTasks) {
-                      onBulkQuickWait();
-                    }
-                    break;
-                  case 'export':
-                    onExportScript();
-                    break;
-                }
-              },
-              itemBuilder: (_) => [
-                PopupMenuItem(
-                  value: 'run_all',
-                  enabled: isBulkIdle && hasBulkTasks,
-                  child: Row(
-                    children: [
-                      const Icon(Icons.flash_on_rounded, size: 17),
-                      const SizedBox(width: 8),
-                      Text(I18n.homeQuickRunAll.tr),
-                    ],
                   ),
-                ),
-                PopupMenuItem(
-                  value: 'wait_all',
-                  enabled: isBulkIdle && hasBulkTasks,
-                  child: Row(
-                    children: [
-                      const Icon(Icons.schedule_rounded, size: 17),
-                      const SizedBox(width: 8),
-                      Text(I18n.homeQuickWaitAll.tr),
-                    ],
+                  PopupMenuItem(
+                    value: 'wait_all',
+                    enabled: isBulkIdle && hasBulkTasks,
+                    child: Row(
+                      children: [
+                        const Icon(Icons.schedule_rounded, size: 17),
+                        const SizedBox(width: 8),
+                        Text(I18n.homeQuickWaitAll.tr),
+                      ],
+                    ),
                   ),
-                ),
-                PopupMenuItem(
-                  value: 'export',
-                  child: Row(
-                    children: [
-                      const Icon(Icons.file_upload_outlined, size: 17),
-                      const SizedBox(width: 8),
-                      Text(I18n.configExport.tr),
-                    ],
+                  PopupMenuItem(
+                    value: 'export',
+                    child: Row(
+                      children: [
+                        const Icon(Icons.file_upload_outlined, size: 17),
+                        const SizedBox(width: 8),
+                        Text(I18n.configExport.tr),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            ),
+                ],
+              ),
             const SizedBox(width: 6),
             Tooltip(
               message: isRunning ? I18n.stop.tr : I18n.run.tr,
@@ -466,8 +495,8 @@ class _CompactSchedulerHeaderCard extends StatelessWidget {
                 borderRadius: BorderRadius.circular(999),
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 160),
-                  width: 34,
-                  height: 34,
+                  width: compact ? 40 : 34,
+                  height: compact ? 40 : 34,
                   decoration: BoxDecoration(
                     color: isRunning ? tokens.errorSoft : tokens.runningSoft,
                     shape: BoxShape.circle,
@@ -478,7 +507,7 @@ class _CompactSchedulerHeaderCard extends StatelessWidget {
                   ),
                   child: Icon(
                     Icons.power_settings_new_rounded,
-                    size: 18,
+                    size: compact ? 20 : 18,
                     color: isRunning ? tokens.errorColor : tokens.runningColor,
                   ),
                 ),
@@ -488,5 +517,52 @@ class _CompactSchedulerHeaderCard extends StatelessWidget {
         ),
       );
     });
+  }
+
+  Future<void> _showBulkActionsSheet(
+    BuildContext context, {
+    required bool isBulkIdle,
+    required bool hasBulkTasks,
+  }) async {
+    final tokens = context.oasTokens;
+    final selected = await showOasActionSheet<String>(
+      context: context,
+      title: I18n.scheduler.tr,
+      actions: [
+        OasSheetAction<String>(
+          value: 'run_all',
+          icon: Icons.flash_on_rounded,
+          iconColor: tokens.warningColor,
+          label: I18n.homeQuickRunAll.tr,
+          enabled: isBulkIdle && hasBulkTasks,
+        ),
+        OasSheetAction<String>(
+          value: 'wait_all',
+          icon: Icons.schedule_rounded,
+          label: I18n.homeQuickWaitAll.tr,
+          enabled: isBulkIdle && hasBulkTasks,
+        ),
+        OasSheetAction<String>(
+          value: 'export',
+          icon: Icons.file_upload_outlined,
+          label: I18n.configExport.tr,
+        ),
+      ],
+    );
+    switch (selected) {
+      case 'run_all':
+        if (isBulkIdle && hasBulkTasks) {
+          await onBulkQuickRun();
+        }
+        break;
+      case 'wait_all':
+        if (isBulkIdle && hasBulkTasks) {
+          await onBulkQuickWait();
+        }
+        break;
+      case 'export':
+        onExportScript();
+        break;
+    }
   }
 }

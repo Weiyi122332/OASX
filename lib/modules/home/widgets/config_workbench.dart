@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:oasx/modules/args/index.dart';
+import 'package:oasx/modules/common/widgets/compact_layout_scope.dart';
 import 'package:oasx/modules/home/config_actions.dart';
 import 'package:oasx/modules/home/controllers/dashboard_controller.dart';
 import 'package:oasx/modules/home/models/home_workbench_layout.dart';
@@ -33,6 +34,8 @@ class ConfigWorkbench extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compact = CompactLayoutScope.maybeOf(context) ??
+        isCompactLayoutWidth(MediaQuery.sizeOf(context).width);
     return Obx(() {
       final showOverviewSidebar =
           controller.activeWorkbenchTab.value == HomeWorkbenchTab.status;
@@ -98,7 +101,8 @@ class ConfigWorkbench extends StatelessWidget {
           onBulkQuickRun: () => _bulkQuickSchedule(true),
           onBulkQuickWait: () => _bulkQuickSchedule(false),
           onExpandRightSidebar: onExpandRightSidebar,
-          onBackToScripts: layoutMode == HomeWorkbenchLayoutMode.singlePane
+          showSinglePaneHeader: !compact,
+          onBackToScripts: !compact && layoutMode == HomeWorkbenchLayoutMode.singlePane
               ? () => _showScriptListPage(context)
               : null,
         ),

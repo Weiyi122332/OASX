@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:oasx/translation/i18n_content.dart';
 import 'package:oasx/modules/home/controllers/dashboard_controller.dart';
+import 'package:oasx/ui/oas_design_tokens.dart';
 
 extension ConfigStateLabel on HomeScriptStateFilter {
   String get label => switch (this) {
@@ -44,21 +45,22 @@ class ConfigStateIndicator extends StatelessWidget {
 
   _StatePalette _paletteFor(HomeScriptStateFilter value, BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final tokens = context.oasTokens;
     return switch (value) {
-      HomeScriptStateFilter.running => const _StatePalette(
-        color: Colors.green,
+      HomeScriptStateFilter.running => _StatePalette(
+        color: tokens.runningColor,
         icon: Icons.circle_rounded,
       ),
-      HomeScriptStateFilter.abnormal => const _StatePalette(
-        color: Colors.orange,
+      HomeScriptStateFilter.abnormal => _StatePalette(
+        color: tokens.warningColor,
         icon: Icons.circle_rounded,
       ),
-      HomeScriptStateFilter.stopped => const _StatePalette(
-        color: Colors.grey,
+      HomeScriptStateFilter.stopped => _StatePalette(
+        color: tokens.stoppedColor,
         icon: Icons.donut_large,
       ),
-      HomeScriptStateFilter.offline => const _StatePalette(
-        color: Colors.blue,
+      HomeScriptStateFilter.offline => _StatePalette(
+        color: tokens.infoColor,
         icon: Icons.browser_updated_rounded,
       ),
       HomeScriptStateFilter.all => _StatePalette(

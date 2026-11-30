@@ -62,13 +62,24 @@ double sanitizeHomeWorkbenchSplitRatio(dynamic rawValue) {
   return value.clamp(0.0, 1.0).toDouble();
 }
 
+/// Breakpoint separating compact mobile/narrow layouts from desktop layouts.
+const double kCompactLayoutBreakpoint = 720;
+
+/// Returns whether [width] should render the compact layout.
+bool isCompactLayoutWidth(double width) =>
+    width.isFinite && width < kCompactLayoutBreakpoint;
+
 /// Calculates the active home workbench layout for the available width.
 HomeWorkbenchLayout resolveHomeWorkbenchLayout({
   required double maxWidth,
   required double collectionWidth,
   required double splitRatio,
   bool forceTwoPane = false,
+  bool forceSinglePane = false,
 }) {
+  if (forceSinglePane) {
+    return const HomeWorkbenchLayout.singlePane();
+  }
   final width = maxWidth.isFinite ? maxWidth : 0.0;
   final normalizedCollectionWidth =
       sanitizeHomeWorkbenchCollectionWidth(collectionWidth);

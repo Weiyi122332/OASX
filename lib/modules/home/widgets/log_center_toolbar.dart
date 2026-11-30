@@ -59,7 +59,7 @@ class LogCenterToolbar extends StatelessWidget {
               label: overviewCollapsed
                   ? I18n.homeExpandOverview.tr
                   : I18n.homeCollapseOverview.tr,
-              active: !overviewCollapsed,
+              active: false,
               onTap: onToggleOverview!,
             ),
           if (onOpenStats != null)
@@ -184,12 +184,7 @@ class LogCenterToolbar extends StatelessWidget {
         tooltip: I18n.homeLogWrapLines.tr,
         visualDensity: VisualDensity.compact,
         onPressed: onToggleLineWrap,
-        style: enabled
-            ? IconButton.styleFrom(
-                backgroundColor: context.oasTokens.softAccent,
-                foregroundColor: Theme.of(context).colorScheme.primary,
-              )
-            : null,
+        style: _iconButtonStyle(context, active: enabled),
         icon: Icon(enabled ? Icons.wrap_text : Icons.short_text, size: 18),
       ),
     );
@@ -197,21 +192,39 @@ class LogCenterToolbar extends StatelessWidget {
 
   /// Builds the copy action.
   Widget _copyButton() {
-    return IconButton(
-      tooltip: I18n.copy.tr,
-      visualDensity: VisualDensity.compact,
-      onPressed: _copyCurrent,
-      icon: const Icon(Icons.content_copy_rounded, size: 17),
+    return Builder(
+      builder: (context) => IconButton(
+        tooltip: I18n.copy.tr,
+        visualDensity: VisualDensity.compact,
+        onPressed: _copyCurrent,
+        style: _iconButtonStyle(context),
+        icon: const Icon(Icons.content_copy_rounded, size: 17),
+      ),
     );
   }
 
   /// Builds the clear action.
   Widget _clearButton() {
-    return IconButton(
-      tooltip: I18n.clearLog.tr,
-      visualDensity: VisualDensity.compact,
-      onPressed: controller.clearCurrentView,
-      icon: const Icon(Icons.delete_outlined, size: 17),
+    return Builder(
+      builder: (context) => IconButton(
+        tooltip: I18n.clearLog.tr,
+        visualDensity: VisualDensity.compact,
+        onPressed: controller.clearCurrentView,
+        style: _iconButtonStyle(context),
+        icon: const Icon(Icons.delete_outlined, size: 17),
+      ),
+    );
+  }
+
+  ButtonStyle _iconButtonStyle(BuildContext context, {bool active = false}) {
+    final tokens = context.oasTokens;
+    final colors = Theme.of(context).colorScheme;
+    return IconButton.styleFrom(
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
+      ),
+      backgroundColor: active ? tokens.softAccent : null,
+      foregroundColor: active ? colors.primary : null,
     );
   }
 
@@ -238,38 +251,39 @@ class _ToolbarPillButton extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final tokens = context.oasTokens;
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 140),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-        decoration: BoxDecoration(
-          color: active ? tokens.softAccent : tokens.cardInnerBackground,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-            color: active
-                ? colors.primary.withValues(alpha: 0.3)
-                : tokens.subtleBorderColor,
-          ),
+    return Material(
+      color: active ? tokens.softAccent : tokens.cardInnerBackground,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(tokens.controlRadius),
+        side: BorderSide(
+          color: active
+              ? colors.primary.withValues(alpha: 0.3)
+              : tokens.subtleBorderColor,
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              icon,
-              size: 14,
-              color: active ? colors.primary : colors.onSurfaceVariant,
-            ),
-            const SizedBox(width: 4),
-            Text(
-              label,
-              style: theme.textTheme.labelSmall?.copyWith(
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                icon,
+                size: 14,
                 color: active ? colors.primary : colors.onSurfaceVariant,
-                fontWeight: FontWeight.w600,
               ),
-            ),
-          ],
+              const SizedBox(width: 4),
+              Text(
+                label,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: active ? colors.primary : colors.onSurfaceVariant,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

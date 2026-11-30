@@ -4,8 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:get/get.dart';
 
-import 'package:oasx/modules/common/widgets/workbench_select.dart';
 import 'package:oasx/modules/common/widgets/appbar.dart';
+import 'package:oasx/modules/common/widgets/compact_layout_scope.dart';
 import 'package:oasx/modules/settings/oas_card.dart';
 import 'package:oasx/modules/settings/settings_leave_handler.dart';
 import 'package:oasx/modules/settings/system_card.dart';
@@ -83,27 +83,23 @@ class _SettingsViewState extends State<SettingsView> {
   @override
   Widget build(BuildContext context) {
     final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-    final body = SafeArea(
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final isWide = constraints.maxWidth >= _wideLayoutBreakpoint;
-          final settingList = _buildSettingList(keyboardInset);
+    final compact = CompactLayoutScope.maybeOf(context) ?? false;
+    final body = compact
+        ? _buildCompactSectionList()
+        : SafeArea(
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final isWide = constraints.maxWidth >= _wideLayoutBreakpoint;
+                final settingList = _buildSettingList(keyboardInset);
 
           if (!isWide) {
             return Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
+              padding: const EdgeInsets.fromLTRB(10, 10, 10, 0),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  WorkbenchSelect<int>(
-                    options: Iterable<int>.generate(_sections.length),
-                    value: _selectedSectionIndex ?? 0,
-                    optionLabel: (index) => _sections[index].navTitleBuilder(),
-                    leadingIcon: _sections[_selectedSectionIndex ?? 0].icon,
-                    semanticLabel: I18n.setting.tr,
-                    onChanged: _scrollToSection,
-                  ),
-                  const SizedBox(height: 12),
+                  _buildCompactNav(),
+                  const SizedBox(height: 10),
                   Expanded(child: settingList),
                 ],
               ),
@@ -140,6 +136,90 @@ class _SettingsViewState extends State<SettingsView> {
     return Scaffold(
       appBar: buildPlatformAppBar(context, routePath: '/settings'),
       body: body,
+    );
+  }
+
+  Widget _buildCompactSectionList() {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final tokens = context.oasTokens;
+    return SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(10),
+        children: [
+          OasCard(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final (index, section) in _sections.indexed) ...[
+                  if (index > 0)
+                    Divider(
+                      height: 1,
+                      indent: 60,
+                      color: tokens.subtleBorderColor,
+                    ),
+                  Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      key: ValueKey<String>('settings-entry-$index'),
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => _SettingsSectionPage(
+                            title: section.navTitleBuilder(),
+                            child: section.cardBuilder(),
+                          ),
+                        ),
+                      ),
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(minHeight: 56),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 10,
+                          ),
+                          child: Row(
+                            children: [
+                              Container(
+                                width: 34,
+                                height: 34,
+                                decoration: BoxDecoration(
+                                  color: tokens.softAccent,
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                                child: Icon(
+                                  section.icon,
+                                  size: 19,
+                                  color: colors.primary,
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              Expanded(
+                                child: Text(
+                                  section.navTitleBuilder(),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: theme.textTheme.bodyLarge?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                              Icon(
+                                Icons.chevron_right_rounded,
+                                color: colors.onSurfaceVariant,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -273,6 +353,68 @@ class _SettingsViewState extends State<SettingsView> {
     );
   }
 
+  Widget _buildCompactNav() {
+    final tokens = context.oasTokens;
+    final colors = Theme.of(context).colorScheme;
+    final theme = Theme.of(context);
+    final selectedIndex = _selectedSectionIndex ?? 0;
+    return OasCard(
+      enableGlass: true,
+      backgroundColor: tokens.menuBackground,
+      padding: const EdgeInsets.all(6),
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        child: Row(
+          children: [
+            for (final (index, section) in _sections.indexed) ...[
+              if (index > 0) const SizedBox(width: 4),
+              Material(
+                color: index == selectedIndex
+                    ? tokens.softAccent
+                    : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => _scrollToSection(index),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 8,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          section.icon,
+                          size: 18,
+                          color: index == selectedIndex
+                              ? colors.primary
+                              : colors.onSurfaceVariant,
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          section.navTitleBuilder(),
+                          style: theme.textTheme.bodyMedium?.copyWith(
+                            color: index == selectedIndex
+                                ? colors.primary
+                                : colors.onSurface,
+                            fontWeight: index == selectedIndex
+                                ? FontWeight.w600
+                                : FontWeight.w500,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _sectionLabel(
     BuildContext context,
     _SettingsSection section,
@@ -372,4 +514,29 @@ class _SettingsSection {
   final IconData icon;
   final String Function() navTitleBuilder;
   final Widget Function() cardBuilder;
+}
+
+class _SettingsSectionPage extends StatelessWidget {
+  const _SettingsSectionPage({required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+    return Scaffold(
+      appBar: PlatformUtils.isDesktop
+          ? buildPlatformAppBar(context, routePath: '/settings')
+          : AppBar(title: Text(title)),
+      body: SafeArea(
+        top: false,
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(10, 10, 10, 10 + keyboardInset),
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          children: [child],
+        ),
+      ),
+    );
+  }
 }

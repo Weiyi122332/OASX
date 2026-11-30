@@ -112,7 +112,7 @@ class LogCenterInfoView extends StatelessWidget {
         child: ListView.builder(
           key: ValueKey<String>('log-info-${controller.scriptName}'),
           controller: scrollController,
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 6),
           itemCount: controller.lines.length,
           itemBuilder: (context, index) {
             return LogCenterLogText(

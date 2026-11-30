@@ -107,6 +107,7 @@ class _TodayStatsMiniRow extends StatelessWidget {
         value: stats == null ? '—' : formatStatisticsDuration(taskDurationSeconds),
         label: I18n.homeStatsTaskTotalDuration.tr,
         sub: '',
+        subTooltip: null as String?,
         cardTooltip: stats == null
             ? null
             : '${I18n.homeStatsOnlineDuration.tr}: ${formatStatisticsDuration(onlineSeconds)}',
@@ -121,6 +122,7 @@ class _TodayStatsMiniRow extends StatelessWidget {
         value: stats == null ? '—' : '$taskCount',
         label: I18n.homeStatsSummaryRunTaskCount.tr,
         sub: '',
+        subTooltip: null as String?,
         cardTooltip: null as String?,
         statusTooltip: null as String?,
         statusColor: null as Color?,
@@ -133,6 +135,7 @@ class _TodayStatsMiniRow extends StatelessWidget {
         sub: stats == null || runCount == 0
             ? '—'
             : formatStatisticsDuration(taskDurationSeconds / runCount),
+        subTooltip: I18n.homeStatsAvgRunDuration.tr as String?,
         cardTooltip: null as String?,
         statusTooltip: null as String?,
         statusColor: null as Color?,
@@ -143,6 +146,7 @@ class _TodayStatsMiniRow extends StatelessWidget {
         value: stats == null ? '—' : '$battleCount',
         label: I18n.homeStatsSummaryTotalBattleCount.tr,
         sub: avgBattleSec > 0 ? '${avgBattleSec.toStringAsFixed(1)}s' : '—',
+        subTooltip: I18n.homeStatsBattleAvgDuration.tr as String?,
         cardTooltip: null as String?,
         statusTooltip: null as String?,
         statusColor: null as Color?,
@@ -232,13 +236,19 @@ class _TodayStatsMiniRow extends StatelessWidget {
                                 const SizedBox(width: 4),
                                 Flexible(
                                   flex: 0,
-                                  child: Text(
-                                    item.sub,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: theme.textTheme.labelSmall?.copyWith(
-                                      fontSize: 10,
-                                      color: colors.onSurfaceVariant,
+                                  child: _wrapTooltipIfNeeded(
+                                    message: item.subTooltip == null
+                                        ? null
+                                        : '${item.subTooltip}: ${item.sub}',
+                                    child: Text(
+                                      item.sub,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: theme.textTheme.labelSmall
+                                          ?.copyWith(
+                                            fontSize: 10.5,
+                                            color: colors.onSurfaceVariant,
+                                          ),
                                     ),
                                   ),
                                 ),

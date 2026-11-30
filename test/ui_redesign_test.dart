@@ -13,6 +13,7 @@ import 'package:oasx/api/api_interceptor.dart';
 import 'package:oasx/config/theme.dart';
 import 'package:oasx/modules/args/index.dart';
 import 'package:oasx/modules/common/models/storage_key.dart';
+import 'package:oasx/modules/common/widgets/compact_navigation.dart';
 import 'package:oasx/modules/common/widgets/illustration_backdrop.dart';
 import 'package:oasx/modules/common/widgets/primary_navigation_shell.dart';
 import 'package:oasx/modules/common/widgets/title.dart';
@@ -28,6 +29,7 @@ import 'package:oasx/modules/home/widgets/config_side_menu_panel.dart';
 import 'package:oasx/modules/home/widgets/log_center_panel.dart';
 import 'package:oasx/modules/home/widgets/overview_insight_strip.dart';
 import 'package:oasx/modules/home/widgets/statistics_panel.dart';
+import 'package:oasx/modules/home/widgets/task_catalog_panel.dart';
 import 'package:oasx/modules/home/widgets/task_status_panel.dart';
 import 'package:oasx/modules/home/widgets/workbench_sidebar_panel.dart';
 import 'package:oasx/modules/log/log_browser_models.dart';
@@ -46,6 +48,7 @@ import 'package:oasx/service/theme_service.dart';
 import 'package:oasx/service/websocket_service.dart';
 import 'package:oasx/service/window_service.dart';
 import 'package:oasx/translation/i18n.dart';
+import 'package:oasx/translation/i18n_content.dart';
 import 'package:oasx/ui/oas_ui.dart';
 
 class _MemoryDashboardStorage implements HomeDashboardStorage {
@@ -374,6 +377,22 @@ void main() {
     expect(controller.isStatsVisibleInCurrentLayout, isTrue);
   });
 
+  test('isStatsVisibleInCurrentLayout is true on threePane overview without visiting workspace page', () {
+    Get.put<WebSocketService>(_FakeWebSocketService());
+    Get.put<ScriptService>(_FakeScriptService());
+    final controller = Get.put(
+      HomeDashboardController(storage: _MemoryDashboardStorage()),
+    );
+    controller.setWorkbenchLayoutMode(HomeWorkbenchLayoutMode.threePane);
+    controller.setActiveWorkbenchSidebarTabValue(HomeWorkbenchTab.logs);
+    controller.setActiveWorkbenchTabValue(HomeWorkbenchTab.status);
+    expect(controller.workbenchPage.value, HomeWorkbenchPage.scripts);
+    expect(controller.isStatsVisibleInCurrentLayout, isTrue);
+
+    controller.setWorkbenchLayoutMode(HomeWorkbenchLayoutMode.singlePane);
+    expect(controller.isStatsVisibleInCurrentLayout, isFalse);
+  });
+
   testWidgets('overview panel, side menu and navigation shell adapt across desktop and mobile widths', (
     tester,
   ) async {
@@ -425,15 +444,95 @@ void main() {
     expect(find.byType(OverviewInsightStrip), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // 2. 窄屏：切换为底部 NavigationBar
+    // 2. 窄屏：切换为标题栏配置切换 + 底部悬浮导航 + 手机端交互习惯
     await tester.binding.setSurfaceSize(const Size(420, 800));
     await tester.pump();
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(CompactBottomNavigation), findsOneWidget);
     expect(find.byType(OasConfigAvatar), findsNothing);
+    expect(find.byType(ConfigSideMenuPanel), findsNothing);
+    expect(find.byType(ActiveConfigPanel), findsOneWidget);
+    expect(find.byType(TaskStatusPanel), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey<String>('compact-config-switcher')),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
+
+    expect(
+      find.byKey(const ValueKey<String>('compact-task-run-RealmRaid')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey<String>('compact-task-wait-RealmRaid')),
+      findsOneWidget,
+    );
+    expect(find.byWidgetPredicate((w) => w is OasActionSheet), findsNothing);
+    await tester.tap(find.text('RealmRaid'.tr).first);
+    await _pumpAsync(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(dashboard.activeTaskName.value, 'RealmRaid');
+    expect(dashboard.activeWorkbenchTab.value, HomeWorkbenchTab.tasks);
+    await tester.binding.handlePopRoute();
+    await _pumpAsync(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(dashboard.activeTaskName.value, isEmpty);
+    expect(dashboard.activeWorkbenchTab.value, HomeWorkbenchTab.status);
+
+    await tester.tap(find.byKey(const ValueKey<String>('compact-nav-logs')));
+    await tester.pump();
+    expect(find.byType(LogCenterPanel), findsOneWidget);
+    expect(dashboard.activeWorkbenchTab.value, HomeWorkbenchTab.logs);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(dashboard.activeWorkbenchTab.value, HomeWorkbenchTab.status);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.text(I18n.compactPressBackAgainToExit.tr), findsOneWidget);
+    await tester.pump(const Duration(seconds: 3));
+
+    await tester.tap(find.byKey(const ValueKey<String>('compact-nav-tasks')));
+    await _pumpAsync(tester);
+    expect(find.byType(TaskCatalogPanel), findsOneWidget);
+
+    await tester.tap(
+      find.byKey(const ValueKey<String>('compact-config-switcher')),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(CompactConfigSwitcherSheet), findsOneWidget);
+    await tester.tap(
+      find.byKey(const ValueKey<String>('compact-config-row-小号A')),
+    );
+    await _pumpAsync(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(dashboard.activeScriptName.value, '小号A');
+    expect(find.byType(CompactConfigSwitcherSheet), findsNothing);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 20));
+  });
+
+  test('isCompactLayoutWidth and forceSinglePane resolve compact layout correctly', () {
+    final twoPaneLayout = resolveHomeWorkbenchLayout(
+      maxWidth: 700,
+      collectionWidth: 212,
+      splitRatio: 0.34,
+    );
+    expect(twoPaneLayout.mode, HomeWorkbenchLayoutMode.twoPane);
+
+    final forcedSingle = resolveHomeWorkbenchLayout(
+      maxWidth: 700,
+      collectionWidth: 212,
+      splitRatio: 0.34,
+      forceSinglePane: true,
+    );
+    expect(forcedSingle.mode, HomeWorkbenchLayoutMode.singlePane);
+    expect(isCompactLayoutWidth(719), isTrue);
+    expect(isCompactLayoutWidth(720), isFalse);
   });
 
   testWidgets('Args renders floating section TOC on wide screens when enabled', (
@@ -1318,6 +1417,13 @@ void main() {
     expect(tester.takeException(), isNull);
     await captureTo('verify_01_overview_desktop.png');
 
+    themeService.setFontScale(1.30);
+    await _pumpAsync(tester);
+    expect(tester.takeException(), isNull);
+    await captureTo('verify_01b_overview_font_130.png');
+    themeService.setFontScale(1.0);
+    await _pumpAsync(tester);
+
     await tester.tap(find.text('错误'));
     await _pumpAsync(tester);
     await tester.tap(find.textContaining('配置：大号'));
@@ -1341,6 +1447,74 @@ void main() {
     expect(find.text('重置'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await captureTo('verify_03_settings_font_115.png');
+
+    // 移动端紧凑工作台视觉回归截图
+    themeService.setFontScale(1.0);
+    await tester.binding.setSurfaceSize(const Size(390, 844));
+    await _pumpAsync(tester);
+
+    await tester.tap(find.byKey(const ValueKey<String>('compact-nav-status')));
+    await _pumpAsync(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(CompactBottomNavigation), findsOneWidget);
+    expect(find.byType(ActiveConfigPanel), findsOneWidget);
+    expect(find.byType(TaskStatusPanel), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await captureTo('verify_04_mobile_overview.png');
+
+    await tester.tap(find.byKey(const ValueKey<String>('compact-nav-tasks')));
+    await _pumpAsync(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(TaskCatalogPanel), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await captureTo('verify_05_mobile_tasks.png');
+
+    await tester.tap(find.byKey(const ValueKey<String>('compact-nav-logs')));
+    await _pumpAsync(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(LogCenterPanel), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await captureTo('verify_06_mobile_logs.png');
+
+    await tester.tap(
+      find.byKey(const ValueKey<String>('compact-config-switcher')),
+    );
+    await _pumpAsync(tester);
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(CompactConfigSwitcherSheet), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await captureTo('verify_06b_mobile_config_switcher.png');
+    await tester.binding.handlePopRoute();
+    await _pumpAsync(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+
+    await tester.tap(find.byKey(const ValueKey<String>('compact-nav-settings')));
+    await _pumpAsync(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byKey(const ValueKey<String>('settings-entry-0')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await captureTo('verify_07_mobile_settings.png');
+
+    await tester.tap(find.byKey(const ValueKey<String>('settings-entry-2')));
+    await _pumpAsync(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(find.byType(FontScaleControl), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await captureTo('verify_07b_mobile_settings_system.png');
+    await tester.binding.handlePopRoute();
+    await _pumpAsync(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+
+    themeService.setFontScale(1.30);
+    await tester.binding.setSurfaceSize(const Size(360, 740));
+    await tester.tap(find.byKey(const ValueKey<String>('compact-nav-status')));
+    await _pumpAsync(tester);
+    await tester.pump(const Duration(milliseconds: 600));
+    expect(tester.takeException(), isNull);
+    await captureTo('verify_08_mobile_font_130.png');
+    themeService.setFontScale(1.0);
+    await _pumpAsync(tester);
 
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(seconds: 4));

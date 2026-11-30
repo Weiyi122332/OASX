@@ -504,5 +504,9 @@ class I18n {
       uiFontScaleSmall = 'ui_font_scale_small',
       uiFontScaleDefault = 'ui_font_scale_default',
       uiFontScaleLarge = 'ui_font_scale_large',
-      uiFontScaleXLarge = 'ui_font_scale_xlarge';
+      uiFontScaleXLarge = 'ui_font_scale_xlarge',
+      homeQueueSwipeHint = 'home_queue_swipe_hint',
+      compactSwitchConfig = 'compact_switch_config',
+      compactPressBackAgainToExit = 'compact_press_back_again_to_exit',
+      compactDisableTask = 'compact_disable_task';
 }

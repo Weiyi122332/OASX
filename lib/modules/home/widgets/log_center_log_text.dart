@@ -55,17 +55,17 @@ class LogCenterLogText extends StatelessWidget {
     if (isBanner) {
       return Container(
         margin: const EdgeInsets.symmetric(vertical: 2),
-        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
         decoration: BoxDecoration(
           color: tokens.softAccent.withValues(alpha: 0.65),
-          borderRadius: BorderRadius.circular(6),
+          borderRadius: BorderRadius.circular(tokens.controlRadius - 3),
         ),
         child: content,
       );
     }
 
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 1.5),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
       child: content,
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:oasx/modules/common/widgets/compact_layout_scope.dart';
 import 'package:oasx/modules/home/controllers/dashboard_controller.dart';
 import 'package:oasx/modules/home/models/config_model.dart';
 import 'package:oasx/modules/home/widgets/task_status_row.dart';
@@ -60,6 +61,9 @@ class _TaskStatusPanelState extends State<TaskStatusPanel> {
   @override
   Widget build(BuildContext context) {
     const gap = 8.0;
+    final scope = CompactLayoutScope.of(context);
+    final compact = scope?.compact ?? false;
+    final onRefresh = compact ? scope?.onRefresh : null;
     return Obx(() {
       final dragPayload = widget.controller.activeDragPayload.value;
       final quickScheduleLocked = widget.controller.isBulkQuickScheduling;
@@ -83,46 +87,40 @@ class _TaskStatusPanelState extends State<TaskStatusPanel> {
       final showRunningCard = runningTasks.isNotEmpty;
 
       return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildFilterHeader(),
           const SizedBox(height: gap),
+          if (showRunningCard) ...[
+            _RunningTaskCard(
+              tasks: runningTasks,
+              emptyText: I18n.homeNoTask.tr,
+              buildRow: (task) => _buildRow(
+                task,
+                compact: compact,
+                quickScheduleLocked: quickScheduleLocked,
+                dragPayload: dragPayload,
+              ),
+            ),
+            const SizedBox(height: gap),
+          ],
           Expanded(
-            child: visibleTasks.isEmpty && _searchQuery.isNotEmpty
-                ? Center(
-                    child: OasCard(
-                      enableGlass: true,
-                      child: Text(I18n.taskNotFound.tr),
-                    ),
-                  )
-                : ListView(
-                    key: const PageStorageKey<String>('home-task-status-list'),
-                    controller: _scrollController,
-                    padding: EdgeInsets.zero,
-                    children: [
-                      if (showRunningCard) ...[
-                        _RunningTaskCard(
-                          tasks: runningTasks,
-                          emptyText: I18n.homeNoTask.tr,
-                          buildRow: (task) => _buildRow(
-                            task,
-                            quickScheduleLocked: quickScheduleLocked,
-                            dragPayload: dragPayload,
-                          ),
-                        ),
-                        const SizedBox(height: gap),
-                      ],
-                      _UnifiedQueueCard(
-                        pendingTasks: pendingTasks,
-                        waitingTasks: waitingTasks,
-                        emptyText: I18n.homeNoTask.tr,
-                        buildRow: (task) => _buildRow(
-                          task,
-                          quickScheduleLocked: quickScheduleLocked,
-                          dragPayload: dragPayload,
-                        ),
-                      ),
-                    ],
-                  ),
+            child: _UnifiedQueueCard(
+              pendingTasks: pendingTasks,
+              waitingTasks: waitingTasks,
+              scrollController: _scrollController,
+              emptyText: visibleTasks.isEmpty && _searchQuery.isNotEmpty
+                  ? I18n.taskNotFound.tr
+                  : I18n.homeNoTask.tr,
+              dragEnabled: widget.controller.canUseDesktopDragCopy,
+              onRefresh: onRefresh,
+              buildRow: (task) => _buildRow(
+                task,
+                compact: compact,
+                quickScheduleLocked: quickScheduleLocked,
+                dragPayload: dragPayload,
+              ),
+            ),
           ),
         ],
       );
@@ -139,6 +137,7 @@ class _TaskStatusPanelState extends State<TaskStatusPanel> {
 
   Widget _buildRow(
     TaskStatusViewData task, {
+    required bool compact,
     required bool quickScheduleLocked,
     required dynamic dragPayload,
   }) {
@@ -158,6 +157,7 @@ class _TaskStatusPanelState extends State<TaskStatusPanel> {
       dragEnabled: widget.controller.canUseDesktopDragCopy,
       swipeEnabled: !_isSwipeDisabled(task),
       activeDragPayload: dragPayload,
+      compactLayout: compact,
     );
   }
 
@@ -348,21 +348,20 @@ class _QueueFilterChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final tokens = context.oasTokens;
-    return InkWell(
-      onTap: onTap,
+    return Material(
+      color: selected ? tokens.softAccent : Colors.transparent,
       borderRadius: BorderRadius.circular(7),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 120),
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
-        decoration: BoxDecoration(
-          color: selected ? tokens.softAccent : Colors.transparent,
-          borderRadius: BorderRadius.circular(7),
-        ),
-        child: Text(
-          label,
-          style: Theme.of(context).textTheme.labelSmall?.copyWith(
-            color: selected ? colors.primary : colors.onSurfaceVariant,
-            fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+          child: Text(
+            label,
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: selected ? colors.primary : colors.onSurfaceVariant,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+            ),
           ),
         ),
       ),
@@ -432,14 +431,20 @@ class _UnifiedQueueCard extends StatelessWidget {
   const _UnifiedQueueCard({
     required this.pendingTasks,
     required this.waitingTasks,
+    required this.scrollController,
     required this.emptyText,
+    required this.dragEnabled,
     required this.buildRow,
+    this.onRefresh,
   });
 
   final List<TaskStatusViewData> pendingTasks;
   final List<TaskStatusViewData> waitingTasks;
+  final ScrollController scrollController;
   final String emptyText;
+  final bool dragEnabled;
   final Widget Function(TaskStatusViewData task) buildRow;
+  final Future<void> Function()? onRefresh;
 
   @override
   Widget build(BuildContext context) {
@@ -453,6 +458,65 @@ class _UnifiedQueueCard extends StatelessWidget {
       if (pendingTasks.isNotEmpty) '${I18n.pending.tr} ${pendingTasks.length}',
       if (waitingTasks.isNotEmpty) '${I18n.waiting.tr} ${waitingTasks.length}',
     ];
+
+    final listView = ListView(
+      key: const PageStorageKey<String>('home-task-status-list'),
+      controller: scrollController,
+      physics: onRefresh != null ? const AlwaysScrollableScrollPhysics() : null,
+      padding: EdgeInsets.zero,
+      children: [
+        if (pendingTasks.isNotEmpty) ...[
+          if (showSectionHeaders) ...[
+            _QueueSubsectionLabel(
+              label: I18n.homePendingTask.tr,
+              count: pendingTasks.length,
+              color: tokens.warningColor,
+            ),
+            const SizedBox(height: 4),
+          ],
+          for (final (index, task) in pendingTasks.indexed) ...[
+            if (index > 0) const SizedBox(height: 5),
+            buildRow(task),
+          ],
+        ],
+        if (waitingTasks.isNotEmpty) ...[
+          if (pendingTasks.isNotEmpty)
+            SizedBox(height: showSectionHeaders ? 10 : 6),
+          if (showSectionHeaders) ...[
+            _QueueSubsectionLabel(
+              label: I18n.homeWaitingTask.tr,
+              count: waitingTasks.length,
+              color: colors.primary,
+            ),
+            const SizedBox(height: 4),
+          ],
+          for (final (index, task) in waitingTasks.indexed) ...[
+            if (index > 0) const SizedBox(height: 5),
+            buildRow(task),
+          ],
+        ],
+      ],
+    );
+
+    final Widget bodyContent;
+    if (onRefresh != null) {
+      bodyContent = hasAny
+          ? RefreshIndicator(onRefresh: onRefresh!, child: listView)
+          : LayoutBuilder(
+              builder: (context, constraints) => RefreshIndicator(
+                onRefresh: onRefresh!,
+                child: SingleChildScrollView(
+                  physics: const AlwaysScrollableScrollPhysics(),
+                  child: SizedBox(
+                    height: constraints.maxHeight,
+                    child: _QueueEmptyState(text: emptyText),
+                  ),
+                ),
+              ),
+            );
+    } else {
+      bodyContent = hasAny ? listView : _QueueEmptyState(text: emptyText);
+    }
 
     return OasCard(
       enableGlass: true,
@@ -478,56 +542,52 @@ class _UnifiedQueueCard extends StatelessWidget {
               ),
             ],
           ),
-          if (!hasAny) ...[
-            const SizedBox(height: 12),
-            Text(
-              emptyText,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: colors.onSurfaceVariant,
-              ),
-            ),
-          ],
-          if (pendingTasks.isNotEmpty) ...[
-            SizedBox(height: showSectionHeaders ? 8 : 6),
-            if (showSectionHeaders) ...[
-              _QueueSubsectionLabel(
-                label: I18n.homePendingTask.tr,
-                count: pendingTasks.length,
-                color: tokens.warningColor,
-              ),
-              const SizedBox(height: 4),
-            ],
-            for (final (index, task) in pendingTasks.indexed) ...[
-              if (index > 0) const SizedBox(height: 5),
-              buildRow(task),
-            ],
-          ],
-          if (waitingTasks.isNotEmpty) ...[
-            SizedBox(height: showSectionHeaders ? 10 : 6),
-            if (showSectionHeaders) ...[
-              _QueueSubsectionLabel(
-                label: I18n.homeWaitingTask.tr,
-                count: waitingTasks.length,
-                color: colors.primary,
-              ),
-              const SizedBox(height: 4),
-            ],
-            for (final (index, task) in waitingTasks.indexed) ...[
-              if (index > 0) const SizedBox(height: 5),
-              buildRow(task),
-            ],
-          ],
+          const SizedBox(height: 6),
+          Expanded(child: bodyContent),
           const SizedBox(height: 8),
           Divider(height: 1, color: tokens.subtleBorderColor),
           const SizedBox(height: 6),
           Text(
-            I18n.homeQueueDragHint.tr,
+            dragEnabled
+                ? I18n.homeQueueDragHint.tr
+                : I18n.homeQueueSwipeHint.tr,
             textAlign: TextAlign.center,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: theme.textTheme.labelSmall?.copyWith(
               fontSize: 10.5,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QueueEmptyState extends StatelessWidget {
+  const _QueueEmptyState({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    return Center(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.inbox_outlined,
+            size: 28,
+            color: colors.onSurfaceVariant.withValues(alpha: .45),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            text,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodySmall?.copyWith(
               color: colors.onSurfaceVariant,
             ),
           ),

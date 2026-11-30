@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:oasx/modules/common/widgets/compact_layout_scope.dart';
 import 'package:oasx/modules/common/widgets/workbench_select.dart';
 import 'package:oasx/api/api_client.dart';
 import 'package:oasx/modules/args/index.dart';
@@ -41,7 +44,7 @@ class TaskCatalogPanel extends StatefulWidget {
 }
 
 class _TaskCatalogPanelState extends State<TaskCatalogPanel> {
-  late final Future<Map<String, List<String>>> _menuFuture;
+  late Future<Map<String, List<String>>> _menuFuture;
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _scrollController = ScrollController();
   final Set<String> _expandedGroups = <String>{};
@@ -118,61 +121,109 @@ class _TaskCatalogPanelState extends State<TaskCatalogPanel> {
         ),
         const SizedBox(height: 12),
         Expanded(
-          child: FutureBuilder<Map<String, List<String>>>(
-            future: _menuFuture,
-            builder: (context, snapshot) {
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return const Center(child: CircularProgressIndicator());
-              }
-              if (snapshot.hasError) {
-                return Center(
-                  child: OasCard(
-                    child: Text('${I18n.error.tr}: ${snapshot.error}'),
-                  ),
-                );
-              }
-              final enabledTaskNames = widget.controller.enabledTaskNamesFor(
-                widget.scriptModel,
-              );
-              _syncEnabledOverrides(enabledTaskNames);
-              final sections = _sections(
-                snapshot.data ?? const <String, List<String>>{},
-                enabledTaskNames,
-              );
-              if (sections.isEmpty) {
-                return Center(child: OasCard(child: Text(I18n.taskNotFound.tr)));
-              }
-              return ListView.separated(
-                key: const PageStorageKey<String>('home-task-catalog-list'),
-                controller: _scrollController,
-                itemCount: sections.length,
-                separatorBuilder: (context, index) => const SizedBox(height: 10),
-                itemBuilder: (context, index) => _CatalogSectionCard(
-                  controller: widget.controller,
-                  sourceScriptName: widget.scriptModel.name,
-                  section: sections[index],
-                  expanded: _expandedGroups.contains(sections[index].groupName),
-                  forceExpanded: _searchQuery.isNotEmpty,
-                  togglingTasks: _togglingTasks,
-                  onToggleExpanded: () =>
-                      _handleGroupToggle(sections[index].groupName),
-                  onToggleEnabled: (task, value) =>
-                      _handleToggleTaskEnabled(task, value),
-                  onOpenTask: widget.onOpenTask,
-                  onQuickRun: widget.onQuickRun,
-                  onQuickWait: widget.onQuickWait,
-                  canQuickScheduleTask: (taskName) => widget.controller
-                      .canQuickScheduleTask(widget.scriptModel, taskName),
-                  quickScheduleLocked: quickScheduleLocked,
-                  dragEnabled: widget.controller.canUseDesktopDragCopy,
-                  activeDragPayload: dragPayload,
-                ),
+          child: Builder(
+            builder: (context) {
+              final scope = CompactLayoutScope.of(context);
+              final compactMode = scope?.compact ?? false;
+              final onRefresh = compactMode ? scope?.onRefresh : null;
+              return FutureBuilder<Map<String, List<String>>>(
+                future: _menuFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting &&
+                      !snapshot.hasData) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (snapshot.hasError && !snapshot.hasData) {
+                    return Center(
+                      child: OasCard(
+                        child: Text('${I18n.error.tr}: ${snapshot.error}'),
+                      ),
+                    );
+                  }
+                  final enabledTaskNames = widget.controller.enabledTaskNamesFor(
+                    widget.scriptModel,
+                  );
+                  _syncEnabledOverrides(enabledTaskNames);
+                  final sections = _sections(
+                    snapshot.data ?? const <String, List<String>>{},
+                    enabledTaskNames,
+                  );
+                  if (sections.isEmpty) {
+                    if (onRefresh != null) {
+                      return LayoutBuilder(
+                        builder: (context, constraints) => RefreshIndicator(
+                          onRefresh: () => _handlePullRefresh(onRefresh),
+                          child: SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            child: SizedBox(
+                              height: constraints.maxHeight,
+                              child: Center(
+                                child: OasCard(child: Text(I18n.taskNotFound.tr)),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }
+                    return Center(
+                      child: OasCard(child: Text(I18n.taskNotFound.tr)),
+                    );
+                  }
+                  final list = ListView.separated(
+                    key: const PageStorageKey<String>('home-task-catalog-list'),
+                    controller: _scrollController,
+                    physics: onRefresh != null
+                        ? const AlwaysScrollableScrollPhysics()
+                        : null,
+                    itemCount: sections.length,
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(height: 10),
+                    itemBuilder: (context, index) => _CatalogSectionCard(
+                      controller: widget.controller,
+                      sourceScriptName: widget.scriptModel.name,
+                      section: sections[index],
+                      expanded:
+                          _expandedGroups.contains(sections[index].groupName),
+                      forceExpanded: _searchQuery.isNotEmpty,
+                      togglingTasks: _togglingTasks,
+                      onToggleExpanded: () =>
+                          _handleGroupToggle(sections[index].groupName),
+                      onToggleEnabled: (task, value) =>
+                          _handleToggleTaskEnabled(task, value),
+                      onOpenTask: widget.onOpenTask,
+                      onQuickRun: widget.onQuickRun,
+                      onQuickWait: widget.onQuickWait,
+                      canQuickScheduleTask: (taskName) => widget.controller
+                          .canQuickScheduleTask(widget.scriptModel, taskName),
+                      quickScheduleLocked: quickScheduleLocked,
+                      dragEnabled: widget.controller.canUseDesktopDragCopy,
+                      activeDragPayload: dragPayload,
+                    ),
+                  );
+                  if (onRefresh == null) {
+                    return list;
+                  }
+                  return RefreshIndicator(
+                    onRefresh: () => _handlePullRefresh(onRefresh),
+                    child: list,
+                  );
+                },
               );
             },
           ),
         ),
       ],
     );
+  }
+
+  Future<void> _handlePullRefresh(Future<void> Function() onRefresh) async {
+    final menuReload = ApiClient().getScriptMenu();
+    setState(() {
+      _menuFuture = menuReload;
+    });
+    try {
+      await Future.wait([menuReload, onRefresh()]);
+    } catch (_) {}
   }
 
   Widget _buildToolbar() {
@@ -476,6 +527,7 @@ class _CatalogTaskRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final compactLayout = CompactLayoutScope.maybeOf(context) ?? false;
     final isDraggingTask =
         activeDragPayload?.matchesTask(sourceScriptName, task.name) ?? false;
     final rowBackground = Theme.of(
@@ -499,55 +551,72 @@ class _CatalogTaskRow extends StatelessWidget {
       softWrap: false,
       style: Theme.of(context).textTheme.bodyLarge,
     );
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: compact ? 4 : 8),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        decoration: BoxDecoration(
-          color: isDraggingTask ? dragColor : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
+    final enableWidget = supportsEnable
+        ? _EnableIcon(
+            enabled: task.enabled,
+            loading: loading,
+            onTap: onToggleEnabled,
+          )
+        : const SizedBox(width: 22, height: 22);
+    final rowCard = AnimatedContainer(
+      duration: const Duration(milliseconds: 160),
+      decoration: BoxDecoration(
+        color: isDraggingTask ? dragColor : Colors.transparent,
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: SplitScrollRow(
+        scrollKey: PageStorageKey<String>('task-row-scroll-${task.name}'),
+        minHeight: compactLayout ? 52.0 : _minRowHeight,
+        trailingExtent: _actionExtent,
+        trailingBackgroundColor: rowBackground,
+        trailing: _TaskIconBar(
+          task: task,
+          onOpenTask: onOpenTask,
+          onQuickRun: onQuickRun,
+          onQuickWait: onQuickWait,
+          canQuickSchedule: canQuickScheduleTask(task.name),
+          quickScheduleLocked: quickScheduleLocked,
         ),
-        child: SplitScrollRow(
-          scrollKey: PageStorageKey<String>('task-row-scroll-${task.name}'),
-          minHeight: _minRowHeight,
-          trailingExtent: _actionExtent,
-          trailingBackgroundColor: rowBackground,
-          trailing: _TaskIconBar(
-            task: task,
-            onOpenTask: onOpenTask,
-            onQuickRun: onQuickRun,
-            onQuickWait: onQuickWait,
-            canQuickSchedule: canQuickScheduleTask(task.name),
-            quickScheduleLocked: quickScheduleLocked,
-          ),
-          leading: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (supportsEnable)
-                _EnableIcon(
-                  enabled: task.enabled,
-                  loading: loading,
-                  onTap: onToggleEnabled,
-                )
-              else
-                const SizedBox(width: 22, height: 22),
-              const SizedBox(width: 10),
-              dragEnabled
-                  ? Draggable<ConfigDragPayload>(
-                      data: payload,
-                      feedback: DragCopyFeedback(label: payload.displayLabel),
-                      onDragStarted: () => controller.startConfigDrag(payload),
-                      onDragCompleted: controller.clearConfigDrag,
-                      onDraggableCanceled: (_, __) =>
-                          controller.clearConfigDrag(),
-                      onDragEnd: (_) => controller.clearConfigDrag(),
-                      child: nameLabel,
-                    )
-                  : nameLabel,
-            ],
-          ),
+        leading: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (compactLayout)
+              SizedBox(
+                width: 44,
+                height: 44,
+                child: Center(child: enableWidget),
+              )
+            else
+              enableWidget,
+            SizedBox(width: compactLayout ? 4 : 10),
+            dragEnabled
+                ? Draggable<ConfigDragPayload>(
+                    data: payload,
+                    feedback: DragCopyFeedback(label: payload.displayLabel),
+                    onDragStarted: () => controller.startConfigDrag(payload),
+                    onDragCompleted: controller.clearConfigDrag,
+                    onDraggableCanceled: (_, __) =>
+                        controller.clearConfigDrag(),
+                    onDragEnd: (_) => controller.clearConfigDrag(),
+                    child: nameLabel,
+                  )
+                : nameLabel,
+          ],
         ),
       ),
+    );
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: compact ? 4 : 8),
+      child: compactLayout
+          ? Material(
+              color: Colors.transparent,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: () => unawaited(onOpenTask(task.name)),
+                child: rowCard,
+              ),
+            )
+          : rowCard,
     );
   }
 }

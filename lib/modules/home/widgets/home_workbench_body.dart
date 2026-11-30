@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:oasx/modules/common/widgets/compact_layout_scope.dart';
 import 'package:oasx/modules/home/controllers/dashboard_controller.dart';
 import 'package:oasx/modules/home/models/home_workbench_layout.dart';
 
@@ -78,6 +79,8 @@ class _HomeWorkbenchBodyState extends State<HomeWorkbenchBody> {
 
   @override
   Widget build(BuildContext context) {
+    final compact = CompactLayoutScope.maybeOf(context) ??
+        isCompactLayoutWidth(MediaQuery.sizeOf(context).width);
     return Obx(() {
       final persistedCollectionWidth =
           widget.controller.workbenchCollectionWidth.value;
@@ -89,12 +92,14 @@ class _HomeWorkbenchBodyState extends State<HomeWorkbenchBody> {
             collectionWidth: persistedCollectionWidth,
             splitRatio: persistedSplitRatio,
             forceTwoPane: !widget.showSidebar,
+            forceSinglePane: compact,
           );
           final layout = _resolveLayout(
             maxWidth: constraints.maxWidth,
             persistedCollectionWidth: persistedCollectionWidth,
             persistedSplitRatio: persistedSplitRatio,
             unrestrictedLayout: unrestrictedLayout,
+            forceSinglePane: compact,
           );
           final layoutMode = layout.mode;
           widget.controller.setWorkbenchLayoutMode(layoutMode);
@@ -120,9 +125,13 @@ class _HomeWorkbenchBodyState extends State<HomeWorkbenchBody> {
             );
           }
           return Obx(() {
-            final showWorkspace = widget.controller.workbenchPage.value ==
-                    HomeWorkbenchPage.workspace &&
+            final hasActiveScript =
                 widget.controller.activeScriptName.value.trim().isNotEmpty;
+            final showWorkspace = compact
+                ? hasActiveScript
+                : widget.controller.workbenchPage.value ==
+                          HomeWorkbenchPage.workspace &&
+                      hasActiveScript;
             return Padding(
               padding: const EdgeInsets.all(10),
               child: showWorkspace ? details : collection,
@@ -183,6 +192,7 @@ class _HomeWorkbenchBodyState extends State<HomeWorkbenchBody> {
     required double persistedCollectionWidth,
     required double persistedSplitRatio,
     required HomeWorkbenchLayout unrestrictedLayout,
+    bool forceSinglePane = false,
   }) {
     final currentCollectionWidth =
         _dragCollectionWidth ?? persistedCollectionWidth;
@@ -195,6 +205,7 @@ class _HomeWorkbenchBodyState extends State<HomeWorkbenchBody> {
       collectionWidth: currentCollectionWidth,
       splitRatio: currentSplitRatio,
       forceTwoPane: !widget.showSidebar || _forceTwoPane,
+      forceSinglePane: forceSinglePane,
     );
   }
 

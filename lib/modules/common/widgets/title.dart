@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 
+import 'package:oasx/modules/common/widgets/compact_layout_scope.dart';
 import 'package:oasx/modules/home/controllers/dashboard_controller.dart';
 import 'package:oasx/modules/home/widgets/config_state_indicator.dart';
 import 'package:oasx/modules/server/index.dart';
@@ -68,6 +69,13 @@ class HomeTitleBar extends StatelessWidget {
             ],
           );
         }
+        final scope = CompactLayoutScope.of(context);
+        if (scope?.compact == true && scope?.onOpenConfigSwitcher != null) {
+          return _CompactConfigTitle(
+            icon: icon,
+            onTap: scope!.onOpenConfigSwitcher!,
+          );
+        }
         final controller = Get.find<HomeDashboardController>();
         return Obx(() {
           final script = controller.activeScriptModel;
@@ -132,6 +140,89 @@ class HomeTitleBar extends StatelessWidget {
         });
       },
     );
+  }
+}
+
+class _CompactConfigTitle extends StatelessWidget {
+  const _CompactConfigTitle({required this.icon, required this.onTap});
+
+  final Widget icon;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = Get.find<HomeDashboardController>();
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final tokens = context.oasTokens;
+
+    return Obx(() {
+      final script = controller.activeScriptModel;
+      final linked = controller.isLinkModeEnabled.value;
+      final linkedCount = controller.validLinkedScripts.length;
+      final state = script == null
+          ? HomeScriptStateFilter.stopped
+          : controller.scriptStateFor(script);
+      final dotColor = switch (state) {
+        HomeScriptStateFilter.running => tokens.runningColor,
+        HomeScriptStateFilter.abnormal => tokens.warningColor,
+        HomeScriptStateFilter.offline => tokens.infoColor,
+        HomeScriptStateFilter.stopped ||
+        HomeScriptStateFilter.all => tokens.stoppedColor,
+      };
+
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: const ValueKey<String>('compact-config-switcher'),
+          borderRadius: BorderRadius.circular(tokens.pillRadius),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                icon,
+                const SizedBox(width: 8),
+                Container(
+                  width: 8,
+                  height: 8,
+                  decoration: BoxDecoration(
+                    color: dotColor,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Flexible(
+                  child: Text(
+                    script?.name ?? I18n.home.tr,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: colors.onSurface,
+                    ),
+                  ),
+                ),
+                Icon(
+                  Icons.expand_more_rounded,
+                  size: 20,
+                  color: colors.onSurfaceVariant,
+                ),
+                if (linked && linkedCount > 0) ...[
+                  const SizedBox(width: 4),
+                  OasStatusBadge(
+                    label: I18n.selectedCount.trParams({'count': '$linkedCount'}),
+                    tone: OasBadgeTone.primary,
+                    compact: true,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    });
   }
 }
 

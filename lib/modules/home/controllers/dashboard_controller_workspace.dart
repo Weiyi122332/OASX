@@ -112,8 +112,7 @@ extension HomeDashboardWorkspaceX on HomeDashboardController {
           HomeWorkbenchTab.stats) {
         return true;
       }
-      return activeWorkbenchTab.value == HomeWorkbenchTab.status &&
-          !isSinglePaneScriptListPage;
+      return activeWorkbenchTab.value == HomeWorkbenchTab.status;
     }
     return false;
   }

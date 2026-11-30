@@ -198,15 +198,27 @@ class LogCenterErrorDetailView extends StatelessWidget {
                               ),
                               const SizedBox(height: 8),
                               CheckboxListTile(
+                                dense: true,
+                                visualDensity: VisualDensity.compact,
                                 contentPadding: EdgeInsets.zero,
                                 controlAffinity:
                                     ListTileControlAffinity.leading,
                                 shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
+                                  borderRadius: BorderRadius.circular(
+                                    tokens.controlRadius,
+                                  ),
                                 ),
-                                title: const Text('任务详细设置'),
-                                subtitle: const Text(
+                                title: Text(
+                                  '任务详细设置',
+                                  style: theme.textTheme.bodyMedium?.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                                subtitle: Text(
                                   '报告中以表格展示最后报错任务的当前设置；无可用设置时留空。',
+                                  style: theme.textTheme.bodySmall?.copyWith(
+                                    color: colors.onSurfaceVariant,
+                                  ),
                                 ),
                                 value: includeTaskSettings,
                                 onChanged: exporting
@@ -370,7 +382,10 @@ class LogCenterErrorDetailView extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 8),
                                 Container(
-                                  padding: const EdgeInsets.all(10),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 4,
+                                    vertical: 10,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: tokens.terminalBackground,
                                     borderRadius: BorderRadius.circular(10),
@@ -380,7 +395,7 @@ class LogCenterErrorDetailView extends StatelessWidget {
                                   ),
                                   child: Column(
                                     crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                        CrossAxisAlignment.stretch,
                                     children: [
                                       for (final line
                                           in errorLogLines.skip(

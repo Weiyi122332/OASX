@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:get/get.dart';
 import 'package:oasx/modules/home/models/config_model.dart';
 import 'package:oasx/translation/i18n_content.dart';
+import 'package:oasx/ui/oas_design_tokens.dart';
 
 class ConfigCollectionTaskPreview extends StatelessWidget {
   const ConfigCollectionTaskPreview({
@@ -31,7 +32,7 @@ class ConfigCollectionTaskPreview extends StatelessWidget {
           Icon(
             preview.icon,
             size: 14,
-            color: preview.color,
+            color: preview.colorFrom(context.oasTokens),
           ),
           const SizedBox(width: 4),
           Expanded(
@@ -124,11 +125,11 @@ class _TaskPreviewData {
     };
   }
 
-  Color get color {
+  Color colorFrom(OasDesignTokens tokens) {
     return switch (type) {
-      _PreviewTaskType.running => Colors.green,
-      _PreviewTaskType.pending => Colors.orange,
-      _PreviewTaskType.waiting => Colors.blueGrey,
+      _PreviewTaskType.running => tokens.runningColor,
+      _PreviewTaskType.pending => tokens.warningColor,
+      _PreviewTaskType.waiting => tokens.stoppedColor,
     };
   }
 }

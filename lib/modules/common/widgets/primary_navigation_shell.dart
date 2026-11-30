@@ -1,16 +1,21 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:oasx/config/theme.dart';
 import 'package:oasx/modules/args/index.dart';
 import 'package:oasx/modules/common/models/config_drag_payload.dart';
 import 'package:oasx/modules/common/widgets/add_config_dialog.dart';
 import 'package:oasx/modules/common/widgets/appbar.dart';
+import 'package:oasx/modules/common/widgets/compact_layout_scope.dart';
+import 'package:oasx/modules/common/widgets/compact_navigation.dart';
+import 'package:oasx/modules/common/widgets/script_context_menu.dart';
 import 'package:oasx/modules/home/config_actions.dart';
 import 'package:oasx/modules/home/controllers/dashboard_controller.dart';
 import 'package:oasx/modules/home/index.dart';
 import 'package:oasx/modules/home/models/config_model.dart';
+import 'package:oasx/modules/home/models/home_workbench_layout.dart';
 import 'package:oasx/modules/settings/index.dart';
 import 'package:oasx/service/script_service.dart';
 import 'package:oasx/service/theme_service.dart';
@@ -21,7 +26,7 @@ import 'package:oasx/utils/platform_utils.dart';
 /// 一级配置图标栏宽度。
 const double kPrimaryNavigationRailWidth = 60;
 
-/// 应用主导航壳层：桌面端为独立圆角浮卡配置栏，窄屏切换为底部导航栏。
+/// 应用主导航壳层：桌面端为独立圆角浮卡配置栏，窄屏切换为标题栏配置切换与底部悬浮导航。
 class PrimaryNavigationShell extends StatefulWidget {
   const PrimaryNavigationShell({super.key, required this.initialRoutePath});
 
@@ -37,6 +42,7 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell> {
   late final Set<int> _builtIndexes;
   bool _addingConfig = false;
   bool _refreshingConfigs = false;
+  DateTime? _lastBackPressedAt;
 
   @override
   void initState() {
@@ -70,45 +76,59 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell> {
           builtIndexes: _builtIndexes,
           onOpenSettings: () => _handleDestinationSelected(1),
         );
-        return Scaffold(
-          appBar: buildPlatformAppBar(context, routePath: _routePath),
-          resizeToAvoidBottomInset: false,
-          body: showRail
-              ? Padding(
-                  padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
-                  child: Row(
-                    children: [
-                      _OasIconRail(
-                        selectedIndex: selectedIndex,
-                        addingConfig: _addingConfig,
-                        refreshingConfigs: _refreshingConfigs,
-                        onSelectHome: () => _handleBrandTap(),
-                        onSelectSettings: () => _handleDestinationSelected(1),
-                        onActivateScript: _handleActivateScript,
-                        onAddConfig: _handleAddConfig,
-                        onRefreshConfigs: _handleRefreshConfigs,
-                        onRenameScript: _handleRenameScript,
-                        onDeleteScript: _handleDeleteScript,
+        return PopScope(
+          canPop: showRail,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) {
+              unawaited(_handleCompactBack());
+            }
+          },
+          child: CompactLayoutScope(
+            compact: !showRail,
+            onOpenConfigSwitcher: _showConfigSwitcherSheet,
+            onRefresh: _handlePullRefresh,
+            child: Scaffold(
+              appBar: buildPlatformAppBar(context, routePath: _routePath),
+              resizeToAvoidBottomInset: false,
+              body: showRail
+                  ? Padding(
+                      padding: const EdgeInsets.fromLTRB(10, 4, 10, 10),
+                      child: Row(
+                        children: [
+                          _OasIconRail(
+                            selectedIndex: selectedIndex,
+                            addingConfig: _addingConfig,
+                            refreshingConfigs: _refreshingConfigs,
+                            onSelectHome: () => _handleBrandTap(),
+                            onSelectSettings: () =>
+                                _handleDestinationSelected(1),
+                            onActivateScript: _handleActivateScript,
+                            onAddConfig: _handleAddConfig,
+                            onRefreshConfigs: _handleRefreshConfigs,
+                            onRenameScript: _handleRenameScript,
+                            onDeleteScript: _handleDeleteScript,
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(child: content),
+                        ],
                       ),
-                      const SizedBox(width: 10),
-                      Expanded(child: content),
-                    ],
-                  ),
-                )
-              : content,
-          bottomNavigationBar: showRail
-              ? null
-              : NavigationBar(
-                  selectedIndex: selectedIndex,
-                  onDestinationSelected: _handleDestinationSelected,
-                  destinations: _destinations(),
-                ),
+                    )
+                  : content,
+              bottomNavigationBar: showRail
+                  ? null
+                  : CompactBottomNavigation(
+                      settingsSelected: selectedIndex == 1,
+                      onSelectTab: _handleCompactTabSelected,
+                      onSelectSettings: () => _handleDestinationSelected(1),
+                    ),
+            ),
+          ),
         );
       },
     );
   }
 
-  bool _shouldShowRail(double maxWidth) => maxWidth >= 720;
+  bool _shouldShowRail(double maxWidth) => !isCompactLayoutWidth(maxWidth);
 
   String _normalizeRoutePath(String value) {
     return value == '/settings' ? '/settings' : '/home';
@@ -281,19 +301,109 @@ class _PrimaryNavigationShellState extends State<PrimaryNavigationShell> {
     return true;
   }
 
-  List<Widget> _destinations() {
-    return [
-      NavigationDestination(
-        icon: const Icon(Icons.home_outlined),
-        selectedIcon: const Icon(Icons.home_rounded),
-        label: I18n.home.tr,
+  Future<void> _handleCompactTabSelected(HomeWorkbenchTab tab) async {
+    if (_routePath != '/home') {
+      _handleDestinationSelected(0);
+    }
+    if (!Get.isRegistered<HomeDashboardController>()) {
+      return;
+    }
+    final controller = Get.find<HomeDashboardController>();
+    if (controller.activeWorkbenchTab.value == tab &&
+        controller.activeTaskName.value.trim().isEmpty) {
+      return;
+    }
+    if (!await _confirmDiscardDraft()) {
+      return;
+    }
+    controller.clearActiveTask();
+    controller.setActiveWorkbenchTabValue(tab);
+  }
+
+  Future<void> _showConfigSwitcherSheet() async {
+    if (!mounted || !Get.isRegistered<HomeDashboardController>()) {
+      return;
+    }
+    final controller = Get.find<HomeDashboardController>();
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => CompactConfigSwitcherSheet(
+        controller: controller,
+        onActivateScript: (scriptName) async {
+          Navigator.of(sheetContext).pop();
+          await _handleActivateScript(scriptName);
+        },
+        onAddConfig: () async {
+          Navigator.of(sheetContext).pop();
+          await _handleAddConfig();
+        },
+        onRefreshConfigs: _handleRefreshConfigs,
+        onRenameScript: _handleRenameScript,
+        onDeleteScript: _handleDeleteScript,
       ),
-      NavigationDestination(
-        icon: const Icon(Icons.settings_outlined),
-        selectedIcon: const Icon(Icons.settings_rounded),
-        label: I18n.setting.tr,
-      ),
-    ];
+    );
+  }
+
+  Future<void> _handlePullRefresh() async {
+    if (!Get.isRegistered<ScriptService>()) {
+      return;
+    }
+    try {
+      await Get.find<ScriptService>().refreshScriptsFromServer();
+    } catch (_) {
+      Get.snackbar(I18n.loginError.tr, I18n.loginErrorMsg.tr);
+      return;
+    }
+    if (Get.isRegistered<HomeDashboardController>()) {
+      Get.find<HomeDashboardController>().syncWorkspaceState();
+    }
+  }
+
+  Future<void> _handleCompactBack() async {
+    if (_routePath == '/settings') {
+      _handleDestinationSelected(0);
+      return;
+    }
+    if (!Get.isRegistered<HomeDashboardController>()) {
+      _handleExitRequest();
+      return;
+    }
+    final controller = Get.find<HomeDashboardController>();
+    if (controller.activeTaskName.value.trim().isNotEmpty) {
+      if (!await _confirmDiscardDraft()) {
+        return;
+      }
+      await controller.closeTaskParameters();
+      return;
+    }
+    if (controller.activeWorkbenchTab.value != HomeWorkbenchTab.status) {
+      controller.setActiveWorkbenchTabValue(HomeWorkbenchTab.status);
+      return;
+    }
+    _handleExitRequest();
+  }
+
+  void _handleExitRequest() {
+    final now = DateTime.now();
+    if (_lastBackPressedAt != null &&
+        now.difference(_lastBackPressedAt!) < const Duration(seconds: 2)) {
+      _lastBackPressedAt = null;
+      unawaited(SystemNavigator.pop());
+      return;
+    }
+    _lastBackPressedAt = now;
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          content: Text(I18n.compactPressBackAgainToExit.tr),
+          behavior: SnackBarBehavior.floating,
+          duration: const Duration(seconds: 2),
+        ),
+      );
   }
 }
 
@@ -520,8 +630,14 @@ class _RailScriptList extends StatelessWidget {
                   script.name,
                   !controller.isScriptLinked(script.name),
                 ),
-                onContextMenu: (position) =>
-                    _showContextMenu(context, script, position),
+                onContextMenu: (position) => showScriptContextMenu(
+                  context: context,
+                  controller: controller,
+                  script: script,
+                  globalPosition: position,
+                  onRenameScript: onRenameScript,
+                  onDeleteScript: onDeleteScript,
+                ),
               ),
               const SizedBox(height: 8),
             ],
@@ -609,91 +725,6 @@ class _RailScriptList extends StatelessWidget {
         ),
       );
     });
-  }
-
-  Future<void> _showContextMenu(
-    BuildContext context,
-    ScriptModel script,
-    Offset globalPosition,
-  ) async {
-    final overlay = Overlay.of(context).context.findRenderObject() as RenderBox;
-    final isRunning = script.state.value == ScriptState.running;
-    final selected = await showMenu<String>(
-      context: context,
-      position: RelativeRect.fromRect(
-        globalPosition & const Size(1, 1),
-        Offset.zero & overlay.size,
-      ),
-      items: [
-        PopupMenuItem(
-          value: 'power',
-          child: Row(
-            children: [
-              Icon(
-                isRunning ? Icons.stop_rounded : Icons.play_arrow_rounded,
-                size: 18,
-              ),
-              const SizedBox(width: 8),
-              Text(isRunning ? I18n.stop.tr : I18n.run.tr),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: 'rename',
-          child: Row(
-            children: [
-              const Icon(Icons.edit_outlined, size: 18),
-              const SizedBox(width: 8),
-              Text(I18n.rename.tr),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: 'export',
-          child: Row(
-            children: [
-              const Icon(Icons.file_upload_outlined, size: 18),
-              const SizedBox(width: 8),
-              Text(I18n.configExport.tr),
-            ],
-          ),
-        ),
-        PopupMenuItem(
-          value: 'delete',
-          child: Row(
-            children: [
-              Icon(
-                Icons.delete_outline_rounded,
-                size: 18,
-                color: Theme.of(context).colorScheme.error,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                I18n.delete.tr,
-                style: TextStyle(color: Theme.of(context).colorScheme.error),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-    switch (selected) {
-      case 'power':
-        await controller.applySelectionPowerToggle(
-          sourceScript: script.name,
-          enable: !isRunning,
-        );
-        break;
-      case 'rename':
-        await onRenameScript(script.name);
-        break;
-      case 'export':
-        await ConfigActions.exportScript(name: script.name);
-        break;
-      case 'delete':
-        await onDeleteScript(script.name);
-        break;
-    }
   }
 }
 

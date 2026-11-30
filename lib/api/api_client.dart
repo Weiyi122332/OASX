@@ -185,8 +185,23 @@ class ApiClient {
   }
 
   Future<ApiResult<GithubReleaseModel>> getGithubReleaseResult() async {
+    final options = _cacheOptions
+        .copyWith(policy: CachePolicy.noCache)
+        .toOptions()
+        .copyWith(
+          receiveTimeout: const Duration(seconds: 20),
+          sendTimeout: const Duration(seconds: 15),
+          headers: const <String, String>{
+            'Accept': 'application/vnd.github+json',
+            'User-Agent': 'OASX-Updater',
+          },
+        );
     final res = await request<GithubReleaseModel>(
-      () => get(updateUrlGithub, decodeType: GithubReleaseModel()),
+      () => get(
+        updateUrlGithub,
+        options: options,
+        decodeType: GithubReleaseModel(),
+      ),
     );
     return res;
   }
