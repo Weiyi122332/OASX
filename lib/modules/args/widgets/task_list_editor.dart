@@ -14,6 +14,9 @@ class TaskListEditor extends StatelessWidget {
     this.errorText,
     this.enabled = true,
     this.maxCount,
+    this.optionLabel,
+    this.semanticLabel,
+    this.menuLoader,
   });
 
   final List<String> value;
@@ -22,10 +25,15 @@ class TaskListEditor extends StatelessWidget {
   final String? errorText;
   final bool enabled;
   final int? maxCount;
+  final String Function(String)? optionLabel;
+  final String? semanticLabel;
+  final Future<Map<String, List<String>>> Function()? menuLoader;
 
   bool get _isFull => maxCount != null && value.length >= maxCount!;
 
-  /// 还没加进来的任务（已经加过的不再出现在「新增任务」里）。
+  String _displayTask(String task) => optionLabel?.call(task) ?? task.tr;
+
+  /// 还没加进来的任务（已经加过的不再出现在可勾选项里）。
   List<String> get _remaining {
     final selected = value.toSet();
     return options
@@ -109,7 +117,7 @@ class TaskListEditor extends StatelessWidget {
           ),
           Expanded(
             child: Text(
-              '${index + 1}. ${task.tr}',
+              '${index + 1}. ${_displayTask(task)}',
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodyLarge,
@@ -132,15 +140,20 @@ class TaskListEditor extends StatelessWidget {
     final counter = maxCount == null
         ? '${value.length}'
         : '${value.length}/$maxCount';
+    final hint = _isFull && maxCount != null
+        ? I18n.argsTaskListFullHint.tr
+        : I18n.argsTaskListAdd.tr;
     return Row(
       children: [
         Expanded(
-          child: WorkbenchSelect<String>(
-            options: remaining,
-            optionLabel: (task) => task.tr,
-            hintText: I18n.argsTaskListAdd.tr,
+          child: WorkbenchPickerField(
+            key: const ValueKey<String>('task-list-add-button'),
+            text: '',
+            hintText: hint,
+            semanticLabel: semanticLabel ?? I18n.argsTaskListAdd.tr,
             leadingIcon: Icons.add_rounded,
-            onChanged: canAdd ? _onAdd : null,
+            trailingIcon: Icons.grid_view_rounded,
+            onPressed: canAdd ? () => _openPicker(context) : null,
           ),
         ),
         const SizedBox(width: 8),
@@ -149,11 +162,42 @@ class TaskListEditor extends StatelessWidget {
     );
   }
 
-  void _onAdd(String task) {
-    if (_isFull || value.contains(task)) {
+  Future<void> _openPicker(BuildContext context) async {
+    if (_isFull) {
       return;
     }
-    onChanged(<String>[...value, task]);
+    final picked = await showTaskGroupPicker(
+      context: context,
+      existingTasks: value,
+      options: options,
+      optionLabel: optionLabel,
+      maxCount: maxCount,
+      menuLoader: menuLoader,
+    );
+    if (picked == null || picked.isEmpty) {
+      return;
+    }
+    _onAddBatch(picked);
+  }
+
+  void _onAddBatch(List<String> added) {
+    if (_isFull || added.isEmpty) {
+      return;
+    }
+    final next = <String>[...value];
+    final seen = next.toSet();
+    final validSet = options.toSet();
+    for (final task in added) {
+      if (maxCount != null && next.length >= maxCount!) {
+        break;
+      }
+      if (validSet.contains(task) && seen.add(task)) {
+        next.add(task);
+      }
+    }
+    if (next.length != value.length) {
+      onChanged(next);
+    }
   }
 
   void _onRemove(int index) {

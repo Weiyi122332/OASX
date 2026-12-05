@@ -505,10 +505,10 @@ class _UpdateProxyUrlFieldState extends State<UpdateProxyUrlField> {
   }
 
   void _syncTextController() {
+    final current = _settingsController.updateProxyUrl.value;
     if (_focusNode.hasFocus) {
       return;
     }
-    final current = _settingsController.updateProxyUrl.value;
     if (_controller.text == current) {
       return;
     }

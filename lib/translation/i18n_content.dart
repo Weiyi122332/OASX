@@ -311,7 +311,19 @@ class I18n {
       argsTaskListAdd = 'args_task_list_add',
       argsTaskListRemove = 'args_task_list_remove';
   static const String argsTaskListReorder = 'args_task_list_reorder',
-      argsTaskListLimit = 'args_task_list_limit';
+      argsTaskListLimit = 'args_task_list_limit',
+      argsTaskListPickerSubtitle = 'args_task_list_picker_subtitle',
+      argsTaskListSearchHint = 'args_task_list_search_hint',
+      argsTaskListCapacity = 'args_task_list_capacity',
+      argsTaskListAddedBadge = 'args_task_list_added_badge',
+      argsTaskListOrderBadge = 'args_task_list_order_badge',
+      argsTaskListPendingOrder = 'args_task_list_pending_order',
+      argsTaskListSelectionHint = 'args_task_list_selection_hint',
+      argsTaskListClearStaged = 'args_task_list_clear_staged',
+      argsTaskListConfirmAdd = 'args_task_list_confirm_add',
+      argsTaskListConfirmAddCount = 'args_task_list_confirm_add_count',
+      argsTaskListOtherGroup = 'args_task_list_other_group',
+      argsTaskListFullHint = 'args_task_list_full_hint';
   static const String home = 'Home', about = 'About', updater = 'Updater';
   static const String tool = 'Tool', taskList = 'TaskList', script = 'Script';
   static const String restart = 'Restart',

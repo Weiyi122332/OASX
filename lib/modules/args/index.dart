@@ -33,6 +33,7 @@ part 'widgets/argument_view.dart';
 part 'widgets/argument_view_actions.dart';
 part 'widgets/multi_enum_dropdown.dart';
 part 'widgets/task_list_editor.dart';
+part 'widgets/task_picker_dialog.dart';
 part 'widgets/settings_layout.dart';
 part 'controllers/args_controller.dart';
 
@@ -93,7 +94,20 @@ class Args extends StatefulWidget {
 class _ArgsState extends State<Args> {
   final ScrollController _scrollController = ScrollController();
   final Map<String, GlobalKey> _panelKeys = <String, GlobalKey>{};
+  final Map<String, GlobalKey<ExpansionTileCoreState>> _expansionTileKeys =
+      <String, GlobalKey<ExpansionTileCoreState>>{};
   String? _selectedPanelId;
+
+  @override
+  void didUpdateWidget(covariant Args oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.scriptName != widget.scriptName ||
+        oldWidget.taskName != widget.taskName) {
+      _panelKeys.clear();
+      _expansionTileKeys.clear();
+      _selectedPanelId = null;
+    }
+  }
 
   @override
   void dispose() {
@@ -103,6 +117,13 @@ class _ArgsState extends State<Args> {
 
   GlobalKey _keyForPanel(String id) {
     return _panelKeys.putIfAbsent(id, () => GlobalKey());
+  }
+
+  GlobalKey<ExpansionTileCoreState> _expansionKeyForPanel(String itemKey) {
+    return _expansionTileKeys.putIfAbsent(
+      itemKey,
+      () => GlobalKey<ExpansionTileCoreState>(),
+    );
   }
 
   Future<void> _scrollToPanel(String panelId) async {
@@ -144,11 +165,6 @@ class _ArgsState extends State<Args> {
             .trim();
         final groupNames = controller.groupsName.value;
         final panels = _settingsPanels(controller.groupsData.value, groupNames);
-        controller.dirtyFieldKeys.length;
-        final dirtyCounts = <String, int>{
-          for (final panel in panels)
-            panel.id: _dirtyCountForPanel(controller, panel),
-        };
         final tokens = context.oasTokens;
         final activePanelId =
             _selectedPanelId != null &&
@@ -166,10 +182,11 @@ class _ArgsState extends State<Args> {
                   ? panel.groups.single.name
                   : null;
               final groupIcon = _groupIconFor(panel.id, panel.title);
+              final itemKey =
+                  'args-group-$selectedScript-$selectedTask-${panel.id}';
               return ExpansionTileItem(
-                key: ValueKey<String>(
-                  'args-group-$selectedScript-$selectedTask-${panel.id}',
-                ),
+                key: ValueKey<String>(itemKey),
+                expansionKey: _expansionKeyForPanel(itemKey),
                 initiallyExpanded: true,
                 decoration: BoxDecoration(
                   color: tokens.cardBackground,
@@ -258,9 +275,11 @@ class _ArgsState extends State<Args> {
                 SizedBox(
                   width: 196,
                   child: _ArgsSectionToc(
+                    controller: controller,
                     panels: panels,
                     activePanelId: activePanelId,
-                    dirtyCountFor: (panel) => dirtyCounts[panel.id] ?? 0,
+                    dirtyCountFor: (panel) =>
+                        _dirtyCountForPanel(controller, panel),
                     onSelectPanel: _scrollToPanel,
                   ),
                 ),
@@ -419,12 +438,14 @@ class _ArgsState extends State<Args> {
 
 class _ArgsSectionToc extends StatelessWidget {
   const _ArgsSectionToc({
+    required this.controller,
     required this.panels,
     required this.activePanelId,
     required this.dirtyCountFor,
     required this.onSelectPanel,
   });
 
+  final ArgsController controller;
   final List<_SettingsPanel> panels;
   final String activePanelId;
   final int Function(_SettingsPanel panel) dirtyCountFor;
@@ -434,52 +455,55 @@ class _ArgsSectionToc extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        OasCard(
-          enableGlass: true,
-          padding: const EdgeInsets.all(10),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
-                child: Text(
-                  I18n.argsSectionTocTitle.tr,
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: colors.onSurfaceVariant,
-                    fontWeight: FontWeight.w700,
+    return Obx(() {
+      controller.dirtyFieldKeys.length;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          OasCard(
+            enableGlass: true,
+            padding: const EdgeInsets.all(10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(4, 2, 4, 8),
+                  child: Text(
+                    I18n.argsSectionTocTitle.tr,
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: colors.onSurfaceVariant,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-              ),
-              for (final panel in panels) ...[
-                _TocEntryButton(
-                  title: panel.title,
-                  selected: panel.id == activePanelId,
-                  dirtyCount: dirtyCountFor(panel),
-                  onTap: () => onSelectPanel(panel.id),
-                ),
+                for (final panel in panels) ...[
+                  _TocEntryButton(
+                    title: panel.title,
+                    selected: panel.id == activePanelId,
+                    dirtyCount: dirtyCountFor(panel),
+                    onTap: () => onSelectPanel(panel.id),
+                  ),
+                ],
               ],
-            ],
-          ),
-        ),
-        const SizedBox(height: 8),
-        OasCard(
-          enableGlass: true,
-          padding: const EdgeInsets.all(10),
-          child: Text(
-            I18n.argsShortcutsTip.tr,
-            style: theme.textTheme.labelSmall?.copyWith(
-              color: colors.onSurfaceVariant,
-              height: 1.5,
             ),
           ),
-        ),
-      ],
-    );
+          const SizedBox(height: 8),
+          OasCard(
+            enableGlass: true,
+            padding: const EdgeInsets.all(10),
+            child: Text(
+              I18n.argsShortcutsTip.tr,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: colors.onSurfaceVariant,
+                height: 1.5,
+              ),
+            ),
+          ),
+        ],
+      );
+    });
   }
 }
 

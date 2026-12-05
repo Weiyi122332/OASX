@@ -200,6 +200,8 @@ class _ArgumentViewState extends State<ArgumentView> {
         value: ArgumentModel.normalizeMultiEnumValue(model.value),
         options: model.enumEnum ?? const <String>[],
         maxCount: model.maxItems,
+        optionLabel: model.displayOption,
+        semanticLabel: widget.displayTitle ?? model.displayTitle,
         errorText: errorText,
         enabled: !isLocked,
         onChanged: onTaskListChanged,

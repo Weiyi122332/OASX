@@ -127,10 +127,10 @@ class _LoginInputFieldState extends State<_LoginInputField> {
   }
 
   void _syncTextController() {
+    final current = _currentValue;
     if (_focusNode.hasFocus) {
       return;
     }
-    final current = _currentValue;
     if (_controller.text == current) {
       return;
     }
