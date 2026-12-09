@@ -70,6 +70,15 @@ class _TaskParameterPanelState extends State<TaskParameterPanel> {
 
       final linked = widget.controller.isLinkModeEnabled.value;
       final linkedCount = widget.controller.validLinkedScripts.length;
+      final parentHistory = widget.controller.taskParameterHistory;
+      final breadcrumb = [
+        I18n.homeTasksTab.tr,
+        ...parentHistory.map((item) => item.tr),
+        _taskName.tr,
+      ].join(' / ');
+      final backTooltip = parentHistory.isEmpty
+          ? I18n.back.tr
+          : '${I18n.back.tr} · ${parentHistory.last.tr}';
 
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -81,7 +90,7 @@ class _TaskParameterPanelState extends State<TaskParameterPanel> {
             child: Row(
               children: [
                 IconButton(
-                  tooltip: I18n.back.tr,
+                  tooltip: backTooltip,
                   visualDensity: VisualDensity.compact,
                   onPressed: () async {
                     await widget.onBack();
@@ -95,7 +104,7 @@ class _TaskParameterPanelState extends State<TaskParameterPanel> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Text(
-                        '${I18n.homeTasksTab.tr} / ${_taskName.tr}',
+                        breadcrumb,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
@@ -203,6 +212,8 @@ class _TaskParameterPanelState extends State<TaskParameterPanel> {
                       : null,
                   onGroupDragStarted: widget.controller.startConfigDrag,
                   onGroupDragEnded: widget.controller.clearConfigDrag,
+                  onOpenSubtask: (targetTask) =>
+                      _handleOpenSubtask(context, targetTask),
                   onCancel: () async {
                     await widget.controller.closeTaskParameters();
                   },
@@ -283,4 +294,63 @@ class _TaskParameterPanelState extends State<TaskParameterPanel> {
       },
     );
   }
+
+  Future<void> _handleOpenSubtask(
+    BuildContext context,
+    String targetTask,
+  ) async {
+    final normalized = targetTask.trim();
+    if (normalized.isEmpty || normalized == _taskName) {
+      return;
+    }
+    final argsController = Get.find<ArgsController>();
+    if (!argsController.isDraftMode.value || !argsController.hasDraftChanges) {
+      widget.controller.openChildTaskParameters(normalized);
+      return;
+    }
+    final decision = await showDialog<_SubtaskJumpDecision>(
+      context: context,
+      builder: (dialogContext) => OasDialog(
+        title: I18n.argsTaskListOpenConfig.tr,
+        icon: Icons.warning_amber_rounded,
+        width: 420,
+        content: Text(I18n.argsUnsavedJumpPrompt.tr),
+        actions: [
+          TextButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_SubtaskJumpDecision.cancel),
+            child: Text(I18n.cancel.tr),
+          ),
+          OutlinedButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_SubtaskJumpDecision.discard),
+            child: Text(I18n.argsDiscardAndContinue.tr),
+          ),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(dialogContext).pop(_SubtaskJumpDecision.save),
+            child: Text(I18n.argsSaveAndContinue.tr),
+          ),
+        ],
+      ),
+    );
+    switch (decision) {
+      case null || _SubtaskJumpDecision.cancel:
+        return;
+      case _SubtaskJumpDecision.discard:
+        await argsController.discardDraftChanges();
+        widget.controller.openChildTaskParameters(normalized);
+        return;
+      case _SubtaskJumpDecision.save:
+        final saved = await argsController.saveDraftChanges();
+        if (!saved) {
+          Get.snackbar(I18n.error.tr, I18n.argsValidationFailed.tr);
+          return;
+        }
+        widget.controller.openChildTaskParameters(normalized);
+        return;
+    }
+  }
 }
+
+enum _SubtaskJumpDecision { cancel, discard, save }

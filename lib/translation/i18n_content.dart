@@ -323,7 +323,11 @@ class I18n {
       argsTaskListConfirmAdd = 'args_task_list_confirm_add',
       argsTaskListConfirmAddCount = 'args_task_list_confirm_add_count',
       argsTaskListOtherGroup = 'args_task_list_other_group',
-      argsTaskListFullHint = 'args_task_list_full_hint';
+      argsTaskListFullHint = 'args_task_list_full_hint',
+      argsTaskListOpenConfig = 'args_task_list_open_config',
+      argsUnsavedJumpPrompt = 'args_unsaved_jump_prompt',
+      argsSaveAndContinue = 'args_save_and_continue',
+      argsDiscardAndContinue = 'args_discard_and_continue';
   static const String home = 'Home', about = 'About', updater = 'Updater';
   static const String tool = 'Tool', taskList = 'TaskList', script = 'Script';
   static const String restart = 'Restart',

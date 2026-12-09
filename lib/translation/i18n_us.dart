@@ -289,6 +289,11 @@ final Map<String, String> _us_ui = {
   I18n.argsTaskListConfirmAddCount: 'Add (+@count)',
   I18n.argsTaskListOtherGroup: 'Others',
   I18n.argsTaskListFullHint: 'Task group limit reached',
+  I18n.argsTaskListOpenConfig: 'Open task settings',
+  I18n.argsUnsavedJumpPrompt:
+      'Save current changes before opening the target task?',
+  I18n.argsSaveAndContinue: 'Save & open',
+  I18n.argsDiscardAndContinue: 'Discard & open',
   I18n.taskManage: 'Task Manager',
   I18n.taskManageTitle: 'Task Manager',
   I18n.taskSearchHint: 'Search tasks',

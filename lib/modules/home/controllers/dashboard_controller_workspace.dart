@@ -219,6 +219,7 @@ extension HomeDashboardWorkspaceX on HomeDashboardController {
     if (activeScriptName.value == normalized) {
       return;
     }
+    taskParameterHistory.clear();
     activeScriptName.value = normalized;
   }
 
@@ -293,17 +294,42 @@ extension HomeDashboardWorkspaceX on HomeDashboardController {
     if (normalized.isEmpty) {
       return;
     }
+    taskParameterHistory.clear();
     activeTaskName.value = normalized;
     _taskParameterEntrySource.value = source;
     activeWorkbenchTab.value = HomeWorkbenchTab.tasks;
   }
 
+  void openChildTaskParameters(String taskName) {
+    final target = taskName.trim();
+    final current = activeTaskName.value.trim();
+    if (target.isEmpty || target == current) {
+      return;
+    }
+    if (current.isNotEmpty) {
+      taskParameterHistory.remove(target);
+      if (taskParameterHistory.isEmpty || taskParameterHistory.last != current) {
+        taskParameterHistory.add(current);
+      }
+    }
+    _taskParameterEntrySource.value ??= HomeTaskParameterEntrySource.tasks;
+    activeTaskName.value = target;
+    activeWorkbenchTab.value = HomeWorkbenchTab.tasks;
+  }
+
   void clearActiveTask() {
     activeTaskName.value = '';
+    taskParameterHistory.clear();
     _taskParameterEntrySource.value = null;
   }
 
   Future<void> closeTaskParameters() async {
+    if (taskParameterHistory.isNotEmpty) {
+      final previousTask = taskParameterHistory.removeLast();
+      activeTaskName.value = previousTask;
+      activeWorkbenchTab.value = HomeWorkbenchTab.tasks;
+      return;
+    }
     final returnTab = switch (_taskParameterEntrySource.value) {
       HomeTaskParameterEntrySource.overview => HomeWorkbenchTab.status,
       HomeTaskParameterEntrySource.tasks || null => HomeWorkbenchTab.tasks,

@@ -748,7 +748,6 @@ void main() {
       );
       Get.put(ThemeService());
       dashboard.syncWorkspaceState();
-      dashboard.activeTaskName.value = 'Orochi';
 
       await tester.binding.setSurfaceSize(const Size(320, 720));
       addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -774,8 +773,18 @@ void main() {
       );
       await _pumpAsync(tester);
 
+      expect(find.text('TaskGroupA'.tr), findsOneWidget);
+      expect(find.text('TaskGroupB'.tr), findsOneWidget);
+      expect(find.text('Orochi'.tr), findsNothing);
+      expect(find.text('Sougenbi'.tr), findsNothing);
+      expect(find.text('RealmRaid'.tr), findsNothing);
+
+      dashboard.activeTaskName.value = 'Orochi';
+      await tester.pump();
+
       expect(find.text('Orochi'.tr), findsOneWidget);
       expect(find.text('Sougenbi'.tr), findsOneWidget);
+      expect(find.text('RealmRaid'.tr), findsNothing);
 
       await tester.tap(find.text('TaskGroupA'.tr));
       await tester.pump();

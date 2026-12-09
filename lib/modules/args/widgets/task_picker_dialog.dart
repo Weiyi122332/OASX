@@ -164,6 +164,34 @@ class TaskGroupCatalogResolver {
     _inflight = null;
   }
 
+  static final RegExp _taskIdentifierPattern = RegExp(r'^[A-Z][A-Za-z0-9]*$');
+
+  /// 判断列表项是否为可跳转参数页的独立任务标识（排除式神活动内部「体力/百体」等阶段名）。
+  static bool isNavigableTaskIdentifier(String task, {String? ownerTask}) {
+    final normalized = task.trim();
+    if (normalized.isEmpty) {
+      return false;
+    }
+    final owner = (ownerTask ?? '').trim();
+    if (owner.isNotEmpty && normalized == owner) {
+      return false;
+    }
+    final menu = initialMenu();
+    for (final entry in menu.entries) {
+      if (_ignoredGroups.contains(entry.key)) {
+        continue;
+      }
+      if (entry.value.contains(normalized)) {
+        return true;
+      }
+    }
+    if (owner.startsWith('TaskGroup') &&
+        _taskIdentifierPattern.hasMatch(normalized)) {
+      return true;
+    }
+    return false;
+  }
+
   static List<TaskPickerSection> buildSections({
     required List<String> options,
     required Map<String, List<String>> menu,

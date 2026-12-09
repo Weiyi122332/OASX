@@ -71,6 +71,7 @@ class Args extends StatefulWidget {
     this.onGroupDragStarted,
     this.onGroupDragEnded,
     this.setArgumentOverride,
+    this.onOpenSubtask,
     this.onCancel,
   }) : super(key: key);
 
@@ -85,6 +86,7 @@ class Args extends StatefulWidget {
   final ValueChanged<ConfigDragPayload>? onGroupDragStarted;
   final VoidCallback? onGroupDragEnded;
   final SetArgumentCallback? setArgumentOverride;
+  final Future<void> Function(String taskName)? onOpenSubtask;
   final Future<void> Function()? onCancel;
 
   @override
@@ -387,6 +389,7 @@ class _ArgsState extends State<Args> {
               ? null
               : _settingsText(group.labels[member.title], member.displayTitle),
           lockImmediateScheduling: widget.lockImmediateScheduling,
+          onOpenSubtask: widget.onOpenSubtask,
           index: i,
         ),
       );

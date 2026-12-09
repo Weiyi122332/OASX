@@ -17,6 +17,8 @@ class TaskListEditor extends StatelessWidget {
     this.optionLabel,
     this.semanticLabel,
     this.menuLoader,
+    this.onOpenTask,
+    this.canOpenTask,
   });
 
   final List<String> value;
@@ -28,6 +30,8 @@ class TaskListEditor extends StatelessWidget {
   final String Function(String)? optionLabel;
   final String? semanticLabel;
   final Future<Map<String, List<String>>> Function()? menuLoader;
+  final ValueChanged<String>? onOpenTask;
+  final bool Function(String task)? canOpenTask;
 
   bool get _isFull => maxCount != null && value.length >= maxCount!;
 
@@ -93,6 +97,7 @@ class TaskListEditor extends StatelessWidget {
 
   Widget _buildRow(BuildContext context, int index) {
     final task = value[index];
+    final canOpen = onOpenTask != null && (canOpenTask?.call(task) ?? true);
     return Container(
       key: ValueKey<String>('task-list-$task'),
       margin: const EdgeInsets.only(bottom: 4),
@@ -123,6 +128,10 @@ class TaskListEditor extends StatelessWidget {
               style: Theme.of(context).textTheme.bodyLarge,
             ).paddingSymmetric(horizontal: 4),
           ),
+          if (canOpen) ...[
+            _buildOpenConfigButton(context, task),
+            const SizedBox(width: 2),
+          ],
           IconButton(
             tooltip: I18n.argsTaskListRemove.tr,
             visualDensity: VisualDensity.compact,
@@ -130,6 +139,47 @@ class TaskListEditor extends StatelessWidget {
             onPressed: enabled ? () => _onRemove(index) : null,
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _buildOpenConfigButton(BuildContext context, String task) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final tokens = context.oasTokens;
+    return Tooltip(
+      message: '${I18n.argsTaskListOpenConfig.tr} · ${_displayTask(task)}',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          key: ValueKey<String>('task-list-config-$task'),
+          onTap: () => onOpenTask!(task),
+          borderRadius: BorderRadius.circular(8),
+          child: Container(
+            height: 26,
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            decoration: BoxDecoration(
+              color: tokens.cardBackground,
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: tokens.subtleBorderColor),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.tune_rounded, size: 14, color: colors.primary),
+                const SizedBox(width: 4),
+                Text(
+                  I18n.setting.tr,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w600,
+                    color: colors.primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

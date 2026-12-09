@@ -10,6 +10,7 @@ class ArgumentView extends StatefulWidget {
     Key? key,
     this.scriptName,
     this.taskName,
+    this.onOpenSubtask,
   }) : super(key: key);
 
   final SetArgumentCallback setArgument;
@@ -19,6 +20,7 @@ class ArgumentView extends StatefulWidget {
   final bool lockImmediateScheduling;
   final String? scriptName;
   final String? taskName;
+  final Future<void> Function(String taskName)? onOpenSubtask;
 
   @override
   State<ArgumentView> createState() => _ArgumentViewState();
@@ -205,6 +207,14 @@ class _ArgumentViewState extends State<ArgumentView> {
         errorText: errorText,
         enabled: !isLocked,
         onChanged: onTaskListChanged,
+        onOpenTask: widget.onOpenSubtask == null
+            ? null
+            : (targetTask) => unawaited(widget.onOpenSubtask!(targetTask)),
+        canOpenTask: (targetTask) =>
+            TaskGroupCatalogResolver.isNavigableTaskIdentifier(
+              targetTask,
+              ownerTask: widget.taskName,
+            ),
       ),
       'date_time' => DateTimePicker(
         value: model.value,

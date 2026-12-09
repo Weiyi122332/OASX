@@ -3,8 +3,21 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:oasx/config/theme.dart';
 import 'package:oasx/modules/args/index.dart';
+import 'package:oasx/modules/home/controllers/dashboard_controller.dart';
 import 'package:oasx/translation/i18n.dart';
 import 'package:oasx/translation/i18n_content.dart';
+
+class _MemoryDashboardStorage implements HomeDashboardStorage {
+  final Map<String, dynamic> _data = <String, dynamic>{};
+
+  @override
+  dynamic read(String key) => _data[key];
+
+  @override
+  void write(String key, dynamic value) {
+    _data[key] = value;
+  }
+}
 
 Map<String, List<String>> _sampleMenu() => <String, List<String>>{
   'Overview': const <String>[],
@@ -31,6 +44,8 @@ const List<String> _sampleOptions = <String>[
 Widget _buildTestHarness({
   required List<String> initialTasks,
   required ValueChanged<List<String>> onChanged,
+  ValueChanged<String>? onOpenTask,
+  bool Function(String task)? canOpenTask,
   int? maxCount = 4,
   double textScale = 1.0,
 }) {
@@ -55,6 +70,8 @@ Widget _buildTestHarness({
               options: _sampleOptions,
               maxCount: maxCount,
               menuLoader: () async => _sampleMenu(),
+              onOpenTask: onOpenTask,
+              canOpenTask: canOpenTask,
               onChanged: (next) {
                 setState(() => current = next);
                 onChanged(next);
@@ -250,6 +267,117 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(latest, <String>['Pets']);
+    },
+  );
+
+  testWidgets(
+    'subtask rows show jump-to-config button and trigger callback without overflow',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+
+      final openedTasks = <String>[];
+      await tester.pumpWidget(
+        _buildTestHarness(
+          initialTasks: const <String>['Orochi', 'RealmRaid'],
+          textScale: 1.3,
+          onOpenTask: openedTasks.add,
+          canOpenTask: (task) =>
+              TaskGroupCatalogResolver.isNavigableTaskIdentifier(
+                task,
+                ownerTask: 'TaskGroup1',
+              ),
+          onChanged: (_) {},
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+
+      final orochiBtn = find.byKey(
+        const ValueKey<String>('task-list-config-Orochi'),
+      );
+      final raidBtn = find.byKey(
+        const ValueKey<String>('task-list-config-RealmRaid'),
+      );
+      expect(orochiBtn, findsOneWidget);
+      expect(raidBtn, findsOneWidget);
+
+      await tester.tap(orochiBtn);
+      await tester.pump();
+      await tester.tap(raidBtn);
+      await tester.pump();
+      expect(openedTasks, <String>['Orochi', 'RealmRaid']);
+    },
+  );
+
+  test(
+    'isNavigableTaskIdentifier allows real subtasks and excludes non-task stages',
+    () {
+      expect(
+        TaskGroupCatalogResolver.isNavigableTaskIdentifier(
+          'Orochi',
+          ownerTask: 'TaskGroup1',
+        ),
+        isTrue,
+      );
+      expect(
+        TaskGroupCatalogResolver.isNavigableTaskIdentifier(
+          'NewUnmappedTask',
+          ownerTask: 'TaskGroup2',
+        ),
+        isTrue,
+      );
+      expect(
+        TaskGroupCatalogResolver.isNavigableTaskIdentifier(
+          '体力',
+          ownerTask: 'ActivityShikigami',
+        ),
+        isFalse,
+      );
+      expect(
+        TaskGroupCatalogResolver.isNavigableTaskIdentifier(
+          '伪神/爬塔',
+          ownerTask: 'ActivityShikigami',
+        ),
+        isFalse,
+      );
+      expect(
+        TaskGroupCatalogResolver.isNavigableTaskIdentifier(
+          'TaskGroup1',
+          ownerTask: 'TaskGroup1',
+        ),
+        isFalse,
+      );
+    },
+  );
+
+  test(
+    'openChildTaskParameters pushes parent task group onto return stack and closeTaskParameters unwinds back',
+    () async {
+      final controller = HomeDashboardController(
+        storage: _MemoryDashboardStorage(),
+      );
+      controller.openTaskParameters(
+        'TaskGroup1',
+        source: HomeTaskParameterEntrySource.overview,
+      );
+      expect(controller.activeTaskName.value, 'TaskGroup1');
+      expect(controller.taskParameterHistory, isEmpty);
+
+      controller.openChildTaskParameters('Orochi');
+      expect(controller.activeTaskName.value, 'Orochi');
+      expect(controller.taskParameterHistory, <String>['TaskGroup1']);
+
+      await controller.closeTaskParameters();
+      expect(controller.activeTaskName.value, 'TaskGroup1');
+      expect(controller.taskParameterHistory, isEmpty);
+      expect(controller.activeWorkbenchTab.value, HomeWorkbenchTab.tasks);
+
+      await controller.closeTaskParameters();
+      expect(controller.activeTaskName.value, isEmpty);
+      expect(controller.activeWorkbenchTab.value, HomeWorkbenchTab.status);
     },
   );
 }

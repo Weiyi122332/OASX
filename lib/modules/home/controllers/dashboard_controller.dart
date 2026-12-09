@@ -138,6 +138,7 @@ class HomeDashboardController extends GetxController {
   final activeWorkbenchSidebarTab = HomeWorkbenchTab.logs.obs;
   final taskCatalogFilter = HomeTaskCatalogFilter.all.obs;
   final activeTaskName = ''.obs;
+  final taskParameterHistory = <String>[].obs;
   final activeDragPayload = Rxn<ConfigDragPayload>();
   final pendingDragCopyTargets = <String>[].obs;
   final _taskParameterEntrySource = Rxn<HomeTaskParameterEntrySource>();

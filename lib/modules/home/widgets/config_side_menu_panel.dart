@@ -52,13 +52,12 @@ class _ConfigSideMenuPanelState extends State<ConfigSideMenuPanel> {
   final Set<String> _expandedGroups = <String>{};
   final Set<String> _togglingTasks = <String>{};
   String _searchQuery = '';
-  bool _seededDefaultGroups = false;
   String _lastAutoExpandedTask = '';
 
   @override
   void initState() {
     super.initState();
-    _menuFuture = _loadMenu();
+    _menuFuture = ApiClient().getScriptMenu();
   }
 
   @override
@@ -67,35 +66,9 @@ class _ConfigSideMenuPanelState extends State<ConfigSideMenuPanel> {
     super.dispose();
   }
 
-  Future<Map<String, List<String>>> _loadMenu() async {
-    final menu = await ApiClient().getScriptMenu();
-    if (!_seededDefaultGroups && _expandedGroups.isEmpty && menu.isNotEmpty) {
-      _seededDefaultGroups = true;
-      final activeScript = widget.controller.activeScriptModel;
-      final enabledSet = activeScript == null
-          ? const <String>{}
-          : widget.controller.enabledTaskNamesFor(activeScript);
-      for (final entry in menu.entries) {
-        if (entry.value.any(enabledSet.contains)) {
-          _expandedGroups.add(entry.key);
-        }
-        if (_expandedGroups.length >= 2) {
-          break;
-        }
-      }
-      if (_expandedGroups.isEmpty) {
-        for (final key in menu.keys.take(2)) {
-          _expandedGroups.add(key);
-        }
-      }
-    }
-    return menu;
-  }
-
   void _retryMenu() {
     setState(() {
-      _seededDefaultGroups = false;
-      _menuFuture = _loadMenu();
+      _menuFuture = ApiClient().getScriptMenu();
     });
   }
 
